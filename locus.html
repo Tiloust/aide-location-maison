@@ -1,0 +1,1962 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Locus — Gestion locative</title>
+
+  <!-- Google Fonts: Newsreader, DM Sans, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Newsreader"', 'Georgia', 'serif'],
+            sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #F7F5F0;
+      --surface: #FFFFFF;
+      --tint: #EFECE5;
+      --border: #DFDAD0;
+      --ink: #1A1916;
+      --muted: #666158;
+      --tertiary: #8E887D;
+
+      --pine: #1D4D3E;
+      --pine-hover: #163B2F;
+      --pine-soft: #EBF2EE;
+
+      --ok: #1F6B4E;
+      --ok-soft: #ECF5F0;
+      --ok-border: #C3DFD2;
+
+      --urgent: #9E2A2B;
+      --urgent-soft: #FAF0F0;
+      --urgent-border: #E8C5C5;
+
+      --warn: #9A5B13;
+      --warn-soft: #FBF5E8;
+      --warn-border: #E8D5AE;
+
+      --muse: #2C3E66;
+      --muse-soft: #EDF0F6;
+      --muse-border: #C8D1E2;
+
+      --chart-grid: rgba(26, 25, 22, 0.08);
+      --chart-tick: #666158;
+    }
+
+    html.dark {
+      --bg: #141413;
+      --surface: #1D1D1B;
+      --tint: #252522;
+      --border: #302F2B;
+      --ink: #F2EFE9;
+      --muted: #A09A90;
+      --tertiary: #7A756C;
+
+      --pine: #3C7A63;
+      --pine-hover: #4A9177;
+      --pine-soft: #1E2C26;
+
+      --ok: #5BA886;
+      --ok-soft: #192922;
+      --ok-border: #2B473A;
+
+      --urgent: #D46A6A;
+      --urgent-soft: #2B1D1D;
+      --urgent-border: #4C2F2F;
+
+      --warn: #D99B4E;
+      --warn-soft: #2B2419;
+      --warn-border: #4A3C26;
+
+      --muse: #8EA4CF;
+      --muse-soft: #1D2330;
+      --muse-border: #323D54;
+
+      --chart-grid: rgba(242, 239, 233, 0.08);
+      --chart-tick: #A09A90;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-serif { font-family: 'Newsreader', Georgia, serif; }
+    .num { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+
+    /* Editorial hairline primitives */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .tint-box {
+      background: var(--tint);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .hr-line { border-color: var(--border); }
+
+    /* Buttons */
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      min-height: 40px; padding: 0 1rem;
+      background: var(--pine); color: #FFFFFF;
+      border: 1px solid var(--pine); border-radius: 6px;
+      font-size: 0.875rem; font-weight: 500; cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover { background: var(--pine-hover); }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      min-height: 40px; padding: 0 0.9rem;
+      background: var(--surface); color: var(--ink);
+      border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.875rem; font-weight: 500; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-secondary:hover { background: var(--tint); border-color: var(--tertiary); }
+
+    .btn-sm {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+      min-height: 32px; padding: 0 0.65rem;
+      border-radius: 6px; font-size: 0.8125rem; font-weight: 500; cursor: pointer;
+      background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+      transition: background 0.15s ease;
+    }
+    .btn-sm:hover { background: var(--tint); }
+
+    .btn-link {
+      background: none; border: none; padding: 0; color: var(--pine);
+      font-weight: 500; font-size: 0.875rem; cursor: pointer; text-decoration: none;
+    }
+    .btn-link:hover { text-decoration: underline; }
+
+    /* Inputs */
+    .field {
+      width: 100%; min-height: 40px; padding: 0.45rem 0.7rem;
+      background: var(--surface); color: var(--ink);
+      border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.875rem; outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .field:focus { border-color: var(--pine); }
+
+    /* Semantic badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.15rem 0.5rem; border-radius: 4px;
+      font-size: 0.75rem; font-weight: 500; line-height: 1.3; white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .b-ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-border); }
+    .b-urgent { background: var(--urgent-soft); color: var(--urgent); border-color: var(--urgent-border); }
+    .b-warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .b-muse { background: var(--muse-soft); color: var(--muse); border-color: var(--muse-border); }
+    .b-neutral { background: var(--tint); color: var(--muted); border-color: var(--border); }
+
+    /* Sidebar nav */
+    .nav-item {
+      display: flex; align-items: center; gap: 0.65rem; width: 100%;
+      min-height: 40px; padding: 0.4rem 0.75rem; border-radius: 6px;
+      font-size: 0.9rem; font-weight: 500; color: var(--muted);
+      background: transparent; border: none; cursor: pointer; text-align: left;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .nav-item:hover { background: var(--tint); color: var(--ink); }
+    .nav-item.active { background: var(--pine-soft); color: var(--pine); font-weight: 600; }
+
+    /* Underlined sub-tabs */
+    .subtab {
+      padding: 0.6rem 0.15rem; margin-right: 1.4rem;
+      font-size: 0.9rem; font-weight: 500; color: var(--muted);
+      background: none; border: none; border-bottom: 2px solid transparent;
+      cursor: pointer; white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .subtab:hover { color: var(--ink); }
+    .subtab.active { color: var(--ink); border-bottom-color: var(--pine); font-weight: 600; }
+
+    /* Tables */
+    table.clean-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    table.clean-table th {
+      text-align: left; font-weight: 500; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted);
+      padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border);
+    }
+    table.clean-table td {
+      padding: 0.75rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: middle;
+    }
+    table.clean-table tr:last-child td { border-bottom: none; }
+    table.clean-table tbody tr:hover td { background: var(--tint); }
+
+    /* Print A4 styling */
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-overlay, #print-overlay * { visibility: visible !important; }
+      #print-overlay {
+        position: fixed !important; inset: 0 !important;
+        background: #FFFFFF !important; padding: 0 !important; margin: 0 !important;
+        display: block !important; z-index: 99999 !important;
+      }
+      #print-paper {
+        box-shadow: none !important; border: none !important;
+        width: 100% !important; max-width: 100% !important;
+        margin: 0 !important; padding: 16mm 14mm !important;
+        color: #1A1916 !important; background: #FFFFFF !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex">
+
+  <!-- Mobile sidebar backdrop -->
+  <div id="mobile-backdrop" onclick="toggleDrawer(false)" class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden"></div>
+
+  <!-- Fixed Left Sidebar (252px) -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[252px] shrink-0 flex flex-col border-r hr-line transition-transform duration-200 -translate-x-full lg:translate-x-0" style="background: var(--surface);">
+    <!-- Brand -->
+    <div class="px-5 pt-5 pb-4 border-b hr-line flex items-center justify-between">
+      <button onclick="navigate('accueil')" class="flex items-center gap-2.5 text-left">
+        <span class="w-8 h-8 rounded-md flex items-center justify-center font-serif text-lg font-semibold text-white" style="background: var(--pine);">L</span>
+        <span>
+          <span class="block font-serif text-[21px] leading-none font-semibold tracking-tight">Locus</span>
+          <span class="block text-[11px] mt-0.5" style="color: var(--muted);">Gestion locative</span>
+        </span>
+      </button>
+      <button onclick="toggleDrawer(false)" class="lg:hidden btn-sm" aria-label="Fermer">✕</button>
+    </div>
+
+    <!-- Property Filter -->
+    <div class="px-4 py-3 border-b hr-line">
+      <label for="sidebar-prop" class="block text-[11px] uppercase tracking-wider mb-1.5" style="color: var(--tertiary);">Logement sélectionné</label>
+      <select id="sidebar-prop" onchange="onPropertyChange(this.value)" class="field text-sm py-1.5"></select>
+    </div>
+
+    <!-- 8 Navigation Items -->
+    <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5" id="sidebar-nav">
+      <button class="nav-item" data-view="accueil" onclick="navigate('accueil')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+        <span>Accueil</span>
+      </button>
+      <button class="nav-item" data-view="calendrier" onclick="navigate('calendrier')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span class="flex-1">Calendrier &amp; Rappels</span>
+        <span id="nav-badge-cal" class="hidden num text-[11px] px-1.5 rounded badge b-warn">0</span>
+      </button>
+      <button class="nav-item" data-view="biens" onclick="navigate('biens')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 21V7l8-4 8 4v14M9 21v-5h6v5"/></svg>
+        <span>Biens &amp; Baux</span>
+      </button>
+      <button class="nav-item" data-view="loyers" onclick="navigate('loyers')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h4M7 3h10a2 2 0 012 2v14l-3-2-3 2-3-2-3 2-2-2V5a2 2 0 012-2z"/></svg>
+        <span class="flex-1">Loyers &amp; Quittances</span>
+        <span id="nav-badge-rent" class="hidden num text-[11px] px-1.5 rounded badge b-urgent">0</span>
+      </button>
+      <button class="nav-item" data-view="charges" onclick="navigate('charges')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span>Charges &amp; Régul.</span>
+      </button>
+      <button class="nav-item" data-view="irl" onclick="navigate('irl')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/></svg>
+        <span>Révision loyer IRL</span>
+      </button>
+      <button class="nav-item" data-view="compta" onclick="navigate('compta')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 16V9m5 7V5m5 11v-4"/></svg>
+        <span>Compta &amp; Impôts</span>
+      </button>
+      <button class="nav-item" data-view="muse" onclick="navigate('muse')">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-2 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4z"/></svg>
+        <span class="flex-1">Documents &amp; Muse</span>
+        <span id="nav-badge-muse" class="hidden num text-[11px] px-1.5 rounded badge b-muse">0</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Controls -->
+    <div class="px-4 py-3.5 border-t hr-line space-y-2.5 text-xs">
+      <!-- Mode Simple / Complet -->
+      <div class="flex items-center justify-between">
+        <span style="color: var(--muted);">Affichage</span>
+        <button id="mode-toggle" onclick="toggleMode()" class="px-2 py-1 rounded border hr-line font-medium" style="background: var(--tint); color: var(--ink);">Simple</button>
+      </div>
+      <!-- Veille Muse 2x/jour -->
+      <button onclick="navigate('muse'); setMuseTab('veille');" class="w-full text-left flex items-center gap-2 py-1.5 px-2 rounded" style="background: var(--muse-soft); color: var(--muse); border: 1px solid var(--muse-border);">
+        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--muse);"></span>
+        <span class="truncate">Veille Muse : 2×/jour</span>
+      </button>
+      <!-- Theme + Backup -->
+      <div class="flex items-center gap-1.5">
+        <button onclick="toggleTheme()" id="theme-btn" class="flex-1 py-1.5 px-2 rounded border hr-line font-medium" style="background: var(--surface);">Sombre</button>
+        <button onclick="exportBackupJSON()" class="flex-1 py-1.5 px-2 rounded border hr-line font-medium" style="background: var(--surface);">Sauvegarde</button>
+      </div>
+      <input id="restore-input" type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Mobile Header -->
+    <div class="lg:hidden sticky top-0 z-20 px-4 h-14 border-b hr-line flex items-center justify-between" style="background: var(--surface);">
+      <button onclick="toggleDrawer(true)" class="btn-sm" aria-label="Ouvrir le menu">☰ Menu</button>
+      <span class="font-serif text-lg font-semibold">Locus</span>
+      <button onclick="toggleTheme()" class="btn-sm">◐</button>
+    </div>
+
+    <main id="app-main" class="flex-1 w-full max-w-[1160px] mx-auto px-5 sm:px-8 py-7 sm:py-9"></main>
+  </div>
+
+  <!-- General Modal -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="panel w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
+      <div class="px-5 py-4 border-b hr-line flex items-center justify-between">
+        <h3 id="modal-title" class="font-serif text-xl font-medium">Titre</h3>
+        <button onclick="closeModal()" class="btn-sm">✕</button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Print A4 Modal -->
+  <div id="print-overlay" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-3xl max-h-[94vh] flex flex-col gap-3">
+      <div class="no-print panel px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <span id="print-label" class="text-sm font-medium" style="color: var(--muted);">Aperçu imprimable A4</span>
+        <div class="flex gap-2">
+          <button onclick="window.print()" class="btn-primary text-sm">Imprimer / Enregistrer en PDF</button>
+          <button onclick="closePrint()" class="btn-secondary text-sm">Fermer</button>
+        </div>
+      </div>
+      <div id="print-paper" class="bg-white text-[#1A1916] rounded-lg p-8 sm:p-12 shadow-lg overflow-y-auto text-[14px] leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /* =====================================================================
+       CONSTANTS & OFFICIAL 2026 FRENCH DATA
+       ===================================================================== */
+    const STORE_KEY = 'locus_v3_state';
+    const TODAY_ISO = '2026-12-21'; // Anchored to current date: Monday Dec 21, 2026
+
+    const IRL_TABLE = [
+      { year: 2023, q: 'T4', val: 142.06, yoy: 3.50, jo: '16/01/2024' },
+      { year: 2024, q: 'T1', val: 143.46, yoy: 3.50, jo: '17/04/2024' },
+      { year: 2024, q: 'T2', val: 145.17, yoy: 3.26, jo: '13/07/2024' },
+      { year: 2024, q: 'T3', val: 144.51, yoy: 2.47, jo: '16/10/2024' },
+      { year: 2024, q: 'T4', val: 144.64, yoy: 1.82, jo: '16/01/2025' },
+      { year: 2025, q: 'T1', val: 145.47, yoy: 1.40, jo: '16/04/2025' },
+      { year: 2025, q: 'T2', val: 146.68, yoy: 1.04, jo: '13/07/2025' },
+      { year: 2025, q: 'T3', val: 145.77, yoy: 0.87, jo: '17/10/2025' },
+      { year: 2025, q: 'T4', val: 145.78, yoy: 0.79, jo: '16/01/2026' },
+      { year: 2026, q: 'T1', val: 146.60, yoy: 0.78, jo: '16/04/2026' },
+      { year: 2026, q: 'T2', val: 148.37, yoy: 1.15, jo: '12/07/2026' },
+      { year: 2026, q: 'T3', val: 148.06, yoy: 1.57, jo: '16/10/2026' }
+    ];
+
+    const CHARGE_PRESETS = [
+      { label: 'Taxe ordures ménagères (TEOM)', cat: 'TEOM', kind: 'recup', note: 'Récupérable (hors frais de rôle)' },
+      { label: 'Eau froide / eau chaude', cat: 'Eau', kind: 'recup', note: 'Récupérable (décret 87-713)' },
+      { label: 'Entretien chaudière / VMC', cat: 'Entretien', kind: 'recup', note: 'Récupérable (entretien courant)' },
+      { label: 'Électricité parties communes', cat: 'Énergie', kind: 'recup', note: 'Récupérable' },
+      { label: 'Entretien / ménage communs', cat: 'Entretien', kind: 'recup', note: 'Récupérable' },
+      { label: 'Honoraires syndic / gestion', cat: 'Syndic', kind: 'proprio', note: 'Non récupérable (propriétaire seul)' },
+      { label: 'Fonds de travaux loi ALUR', cat: 'Travaux', kind: 'proprio', note: 'Non récupérable (propriétaire seul)' },
+      { label: 'Taxe foncière (hors TEOM)', cat: 'Impôt', kind: 'proprio', note: 'Non récupérable (déductible 2044)' },
+      { label: 'Assurance PNO', cat: 'Assurance', kind: 'proprio', note: 'Non récupérable (déductible 2044)' }
+    ];
+
+    const WATCH_SOURCES = [
+      { name: 'Légifrance', topic: 'Lois & décrets logement' },
+      { name: 'Service-Public.gouv.fr', topic: 'Zones tendues & droits' },
+      { name: 'INSEE IRL', topic: 'Indices révision loyer' },
+      { name: 'ANIL', topic: 'Fiches pratiques bailleur' },
+      { name: 'BOFiP / Impôts.gouv.fr', topic: '2044 & LMNP Micro-BIC' },
+      { name: 'ADEME DPE', topic: 'Gel & interdictions F/G/E' },
+      { name: 'Décrets zone tendue', topic: 'TLV (décret 2025-1267)' }
+    ];
+
+    function buildDemoState() {
+      return {
+        view: 'accueil',
+        selectedPropertyId: 'all',
+        simpleMode: true,
+        theme: 'light',
+        calendarSubView: 'countdown', // 'countdown' | 'month'
+        calendarMonth: '2026-12',
+        calendarFilter: 'tous',
+        loyersTab: 'quittances', // 'quittances' | 'impayes'
+        loyersMonth: '2026-12',
+        comptaTab: 'livre', // 'livre' | 'impots'
+        comptaYear: '2026',
+        museTab: 'boite', // 'boite' | 'exports' | 'veille'
+        properties: [
+          {
+            id: 'nailloux',
+            name: 'Appartement T2 — Nailloux',
+            city: 'Nailloux',
+            postal: '31560',
+            address: '14 Rue de la République',
+            surface: 48,
+            type: 'Nu', // 'Nu' | 'Meublé LMNP'
+            leaseDate: '2024-03-01',
+            irlQuarter: 'T4',
+            irlRefVal: 142.06,
+            rentHC: 540,
+            chargesProv: 55,
+            deposit: 540,
+            dueDay: 5,
+            tenantName: 'Camille Laurent',
+            tenantEmail: 'camille.laurent@example.fr',
+            tenantPhone: '06 41 22 38 90',
+            guarantor: 'Caution familiale (M. Laurent)',
+            formerOwner: 'Ancien propriétaire sous loi ALUR',
+            tightZone: false,
+            tightZoneNote: 'Hors zone tendue (décret n° 2025-1267 du 22/12/2025, à confirmer sur service-public.gouv.fr)',
+            dpe: 'D',
+            dpeExpiry: '2034-02-14',
+            diagnostics: [
+              { name: 'DPE', expiry: '2034-02-14', status: 'Valide' },
+              { name: 'Électricité', expiry: '2030-01-20', status: 'Valide' },
+              { name: 'ERP (Risques)', expiry: '2024-09-01', status: 'À renouveler si nouveau bail' }
+            ],
+            pnoExpiry: '2027-03-01',
+            mrhExpiry: '2026-12-22',
+            contacts: { syndic: 'Cabinet Lauragais — 05 61 00 11 22', plombier: 'Plomberie Sud — 06 12 34 56 78', assurance: 'MAIF PNO — 09 78 97 80 00' }
+          },
+          {
+            id: 'toulouse',
+            name: 'Studio meublé — Toulouse Carmes',
+            city: 'Toulouse',
+            postal: '31000',
+            address: '22 Rue des Filatiers',
+            surface: 24,
+            type: 'Meublé LMNP',
+            leaseDate: '2025-09-01',
+            irlQuarter: 'T2',
+            irlRefVal: 146.68,
+            rentHC: 610,
+            chargesProv: 60,
+            deposit: 1220,
+            dueDay: 5,
+            tenantName: 'Thomas Morel',
+            tenantEmail: 'thomas.morel@example.fr',
+            tenantPhone: '06 78 55 12 34',
+            guarantor: 'Garantie Visale',
+            formerOwner: '',
+            tightZone: true,
+            tightZoneNote: 'Oui — Toulouse (décret n° 2025-1267 du 22/12/2025)',
+            dpe: 'E',
+            dpeExpiry: '2033-11-10',
+            diagnostics: [
+              { name: 'DPE', expiry: '2033-11-10', status: 'Valide (interdit 2034)' },
+              { name: 'Électricité', expiry: '2031-05-15', status: 'Valide' }
+            ],
+            pnoExpiry: '2027-09-01',
+            mrhExpiry: '2027-08-31',
+            contacts: { syndic: 'Syndic Carmes — 05 61 99 88 77', plombier: 'Artisan Garonne — 06 98 76 54 32', assurance: 'AXA PNO — 05 61 44 33 22' }
+          }
+        ],
+        reminders: [
+          { id: 'rem-1', title: 'Contrôler le règlement loyer décembre / relance aimable', date: '2026-12-21', propertyId: 'toulouse', category: 'Impayés', done: false, notes: 'Échéance dépassée depuis le 5 du mois', link: 'loyers' },
+          { id: 'rem-2', title: 'Vérifier l\'attestation d\'assurance MRH locataire', date: '2026-12-22', propertyId: 'nailloux', category: 'Bail', done: false, notes: 'Demander l\'attestation annuelle à Camille Laurent', link: 'biens' },
+          { id: 'rem-3', title: 'Préparer la régularisation annuelle des charges (Nailloux)', date: '2026-12-23', propertyId: 'nailloux', category: 'Charges', done: false, notes: 'Réunir TEOM + relevé syndic 2026', link: 'charges' },
+          { id: 'rem-4', title: 'Envoyer la quittance de décembre — Nailloux', date: '2026-12-24', propertyId: 'nailloux', category: 'Loyers', done: false, notes: 'Art. 21 loi 89-462', link: 'loyers' },
+          { id: 'rem-5', title: 'Déposer le relevé syndic T4 pour Muse', date: '2026-12-26', propertyId: 'nailloux', category: 'Charges', done: false, notes: 'Dans Documents & Muse', link: 'muse' },
+          { id: 'rem-6', title: 'Vérifier prochain IRL T4 2026 attendu mi-janvier', date: '2027-01-15', propertyId: 'all', category: 'Loyers', done: false, notes: 'Publication INSEE 2026 T4', link: 'irl' },
+          { id: 'rem-7', title: 'Révision annuelle IRL Nailloux (1er mars 2027)', date: '2027-03-01', propertyId: 'nailloux', category: 'Loyers', done: false, notes: 'Date anniversaire bail', link: 'irl' },
+          { id: 'rem-8', title: 'Préparer la déclaration d\'impôts 2044 / LMNP', date: '2027-05-15', propertyId: 'all', category: 'Fiscalité', done: false, notes: 'Utiliser l\'onglet Compta & Impôts', link: 'compta' }
+        ],
+        receipts: [
+          { id: 'rc-n-10', propertyId: 'nailloux', period: '2026-10', rentHC: 540, charges: 55, paid: 595, status: 'Payé', payDate: '2026-10-04' },
+          { id: 'rc-n-11', propertyId: 'nailloux', period: '2026-11', rentHC: 540, charges: 55, paid: 595, status: 'Payé', payDate: '2026-11-05' },
+          { id: 'rc-n-12', propertyId: 'nailloux', period: '2026-12', rentHC: 540, charges: 55, paid: 595, status: 'Payé', payDate: '2026-12-04' },
+          { id: 'rc-t-10', propertyId: 'toulouse', period: '2026-10', rentHC: 610, charges: 60, paid: 670, status: 'Payé', payDate: '2026-10-05' },
+          { id: 'rc-t-11', propertyId: 'toulouse', period: '2026-11', rentHC: 610, charges: 60, paid: 670, status: 'Payé', payDate: '2026-11-06' },
+          { id: 'rc-t-12', propertyId: 'toulouse', period: '2026-12', rentHC: 610, charges: 60, paid: 0, status: 'En retard', payDate: '' }
+        ],
+        chargeItems: [
+          { id: 'ci-1', propertyId: 'nailloux', label: 'Taxe ordures ménagères (TEOM)', cat: 'TEOM', amount: 218, share: 100, kind: 'recup' },
+          { id: 'ci-2', propertyId: 'nailloux', label: 'Eau froide', cat: 'Eau', amount: 264, share: 100, kind: 'recup' },
+          { id: 'ci-3', propertyId: 'nailloux', label: 'Électricité parties communes', cat: 'Énergie', amount: 96, share: 100, kind: 'recup' },
+          { id: 'ci-4', propertyId: 'nailloux', label: 'Entretien chaudière', cat: 'Entretien', amount: 142, share: 100, kind: 'recup' },
+          { id: 'ci-5', propertyId: 'nailloux', label: 'Honoraires syndic', cat: 'Syndic', amount: 310, share: 100, kind: 'proprio' },
+          { id: 'ci-6', propertyId: 'nailloux', label: 'Fonds de travaux loi ALUR', cat: 'Travaux', amount: 120, share: 100, kind: 'proprio' },
+          { id: 'ci-7', propertyId: 'nailloux', label: 'Taxe foncière (hors TEOM)', cat: 'Impôt', amount: 640, share: 100, kind: 'proprio' },
+          { id: 'ci-8', propertyId: 'toulouse', label: 'Eau froide & communs', cat: 'Eau', amount: 390, share: 100, kind: 'recup' },
+          { id: 'ci-9', propertyId: 'toulouse', label: 'Taxe ordures ménagères (TEOM)', cat: 'TEOM', amount: 245, share: 100, kind: 'recup' },
+          { id: 'ci-10', propertyId: 'toulouse', label: 'Honoraires syndic', cat: 'Syndic', amount: 420, share: 100, kind: 'proprio' }
+        ],
+        regPeriod: { start: '2026-01-01', end: '2026-12-31' },
+        ledger: [
+          ...['01','02','03','04','05','06','07','08','09','10','11','12'].map(m => ({
+            id: 'ln-' + m, date: `2026-${m}-05`, propertyId: 'nailloux', type: 'Recette', cat2044: '211', label: `Loyer ${m}/2026 — Nailloux`, amount: 595
+          })),
+          ...['01','02','03','04','05','06','07','08','09','10','11'].map(m => ({
+            id: 'lt-' + m, date: `2026-${m}-05`, propertyId: 'toulouse', type: 'Recette', cat2044: '211', label: `Loyer ${m}/2026 — Toulouse`, amount: 670
+          })),
+          { id: 'ld-1', date: '2026-03-18', propertyId: 'nailloux', type: 'Dépense déductible', cat2044: '223', label: 'Assurance PNO annuelle — Nailloux', amount: 185 },
+          { id: 'ld-2', date: '2026-06-12', propertyId: 'nailloux', type: 'Dépense déductible', cat2044: '224', label: 'Plomberie — joint & mitigeur', amount: 165 },
+          { id: 'ld-3', date: '2026-10-14', propertyId: 'nailloux', type: 'Dépense déductible', cat2044: '227', label: 'Taxe foncière hors TEOM — Nailloux', amount: 640 },
+          { id: 'ld-4', date: '2026-11-20', propertyId: 'nailloux', type: 'Dépense déductible', cat2044: '250', label: 'Intérêts d\'emprunt 2026 — Nailloux', amount: 980 },
+          { id: 'ld-5', date: '2026-04-08', propertyId: 'nailloux', type: 'Dépense déductible', cat2044: '229', label: 'Charges syndic 2026 — Nailloux', amount: 1150 },
+          { id: 'ld-6', date: '2026-10-15', propertyId: 'toulouse', type: 'Dépense déductible', cat2044: '227', label: 'Taxe foncière — Toulouse', amount: 710 },
+          { id: 'ld-7', date: '2026-05-10', propertyId: 'toulouse', type: 'Dépense non déductible', cat2044: '—', label: 'Achat lampe bureau studio', amount: 65 }
+        ],
+        museDocs: [
+          {
+            id: 'doc-1', name: 'Relevé_syndic_Nailloux_2026.pdf', size: '412 Ko', date: '2026-12-19',
+            status: 'En attente de consigne',
+            snippet: 'Document PDF importé. Contient le décompte provisoire syndic 2026.',
+            actionTaken: ''
+          },
+          {
+            id: 'doc-2', name: 'Avis_Taxe_Fonciere_2026.pdf', size: '286 Ko', date: '2026-10-14',
+            status: 'Classé & mémorisé',
+            snippet: 'Taxe foncière hors TEOM : 640 €. TEOM récupérable : 218 €.',
+            actionTaken: 'Classé pour impôts 2044 (ligne 227) & charges récupérables (TEOM)'
+          }
+        ],
+        museChat: [
+          {
+            id: 'mc-1', role: 'muse', time: '19/12 à 14:20', docId: 'doc-1',
+            text: 'J\'ai bien reçu Relevé_syndic_Nailloux_2026.pdf. Que souhaitez-vous que j\'en fasse ? Je peux l\'enregistrer dans ma mémoire.'
+          }
+        ],
+        museMemory: [
+          { id: 'mem-1', title: 'Règle Nailloux (31560)', text: 'Ancien propriétaire sous loi ALUR. Vérifier zone tendue sur service-public.gouv.fr avant toute relocation.', date: '2026-10-01' },
+          { id: 'mem-2', title: 'TEOM 2026 Nailloux', text: 'Montant récupérable auprès de Camille Laurent : 218 € (hors frais de rôle).', date: '2026-10-14' },
+          { id: 'mem-3', title: 'Préférence d\'envoi', text: 'Toujours demander confirmation avant l\'envoi définitif d\'un email ou d\'une quittance au locataire.', date: '2026-11-02' }
+        ],
+        watchConfig: {
+          freq: '2x', // '2x' | '1x' | '6h' | 'manual'
+          time1: '08:00',
+          time2: '18:00',
+          lastCheck: 'Aujourd\'hui à 08:00',
+          nextCheck: 'Aujourd\'hui à 18:00'
+        },
+        watchAlerts: [
+          { id: 'wa-1', date: '16/10/2026', title: 'IRL T3 2026 publié : 148,06 (+1,57 %)', summary: 'Applicable aux révisions de loyer utilisant le T3. Prochain indice T4 2026 attendu mi-janvier 2027.', read: false, source: 'INSEE IRL' },
+          { id: 'wa-2', date: '09/10/2026', title: 'Notice d\'information du bail actualisée', summary: 'Décret n° 2026-596 du 6 juillet 2026 : utiliser la notice à jour pour tout nouveau bail.', read: false, source: 'Légifrance' },
+          { id: 'wa-3', date: '22/12/2025', title: 'Décret n° 2025-1267 — Zone tendue (TLV)', summary: '1 430 communes concernées. Nailloux (31560) est hors zone tendue ; Toulouse (31000) est en zone tendue.', read: true, source: 'Service-Public.gouv.fr' }
+        ],
+        watchLogs: [
+          { ts: '21/12/2026 08:00', note: 'Passage automatique du matin — 7 sources vérifiées, aucune nouvelle loi.' },
+          { ts: '20/12/2026 18:00', note: 'Passage automatique du soir — 7 sources vérifiées, Ras.' },
+          { ts: '20/12/2026 08:00', note: 'Passage automatique du matin — 7 sources vérifiées.' }
+        ],
+        mcpConfig: {
+          url: 'https://votre-tunnel.trycloudflare.com/mcp',
+          token: ''
+        }
+      };
+    }
+
+    let state = loadState();
+    let charts = {};
+
+    function loadState() {
+      try {
+        const s = localStorage.getItem(STORE_KEY);
+        if (s) return JSON.parse(s);
+      } catch (e) {}
+      return buildDemoState();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    /* =====================================================================
+       HELPERS
+       ===================================================================== */
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function fmtEUR(v, d = 2) {
+      return Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' €';
+    }
+    function fmtDateFR(iso) {
+      if (!iso) return '—';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    }
+    function daysDiff(iso) {
+      const a = new Date(TODAY_ISO + 'T00:00:00');
+      const b = new Date(iso + 'T00:00:00');
+      return Math.round((b - a) / 86400000);
+    }
+    function countdownBadge(iso, done = false) {
+      if (done) return `<span class="badge b-ok num">Fait</span>`;
+      const d = daysDiff(iso);
+      if (d < 0) return `<span class="badge b-urgent num">RETARD J+${Math.abs(d)}</span>`;
+      if (d === 0) return `<span class="badge b-urgent num">J-0</span>`;
+      if (d <= 3) return `<span class="badge b-warn num">J-${d}</span>`;
+      return `<span class="badge b-neutral num">J-${d}</span>`;
+    }
+    function propName(id) {
+      if (id === 'all') return 'Tous les biens';
+      const p = state.properties.find(x => x.id === id);
+      return p ? p.name : 'Bien';
+    }
+    function filteredProps() {
+      return state.selectedPropertyId === 'all' ? state.properties : state.properties.filter(p => p.id === state.selectedPropertyId);
+    }
+    function primaryProp() {
+      return state.selectedPropertyId !== 'all' ? (state.properties.find(p => p.id === state.selectedPropertyId) || state.properties[0]) : state.properties[0];
+    }
+    function filterArrByProp(arr) {
+      return state.selectedPropertyId === 'all' ? arr : arr.filter(x => x.propertyId === state.selectedPropertyId || x.propertyId === 'all');
+    }
+    function toast(msg, kind = 'ok') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const cls = kind === 'urgent' ? 'b-urgent' : kind === 'warn' ? 'b-warn' : kind === 'muse' ? 'b-muse' : 'b-ok';
+      el.className = `pointer-events-auto badge ${cls} px-3.5 py-2.5 text-sm shadow-sm transition-opacity duration-300`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+    function downloadBlob(name, content, mime = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+    function downloadEML(to, subject, body, filename = 'courrier-locus.eml') {
+      const eml = [
+        `To: ${to || 'locataire@example.fr'}`,
+        `From: "Locus Gestion Locative" <bailleur@locus.local>`,
+        `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
+        `Date: ${new Date().toUTCString()}`,
+        `MIME-Version: 1.0`,
+        `Content-Type: text/plain; charset=UTF-8`,
+        ``,
+        body
+      ].join('\r\n');
+      downloadBlob(filename, eml, 'message/rfc822;charset=utf-8');
+      toast('Brouillon .eml téléchargé.');
+    }
+    function copyText(txt, okMsg = 'Texte copié.') {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast(okMsg); } catch (e) { toast('Sélectionnez et copiez manuellement.', 'warn'); }
+      ta.remove();
+    }
+    function destroyCharts() {
+      Object.values(charts).forEach(c => { try { c.destroy(); } catch (e) {} });
+      charts = {};
+    }
+    function chartColors() {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        pine: cs.getPropertyValue('--pine').trim(),
+        urgent: cs.getPropertyValue('--urgent').trim(),
+        warn: cs.getPropertyValue('--warn').trim(),
+        muse: cs.getPropertyValue('--muse').trim(),
+        grid: cs.getPropertyValue('--chart-grid').trim(),
+        tick: cs.getPropertyValue('--chart-tick').trim()
+      };
+    }
+
+    /* =====================================================================
+       SIDEBAR, THEME, MODE & BACKUP
+       ===================================================================== */
+    function initTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-btn').textContent = isDark ? 'Clair' : 'Sombre';
+      document.getElementById('mode-toggle').textContent = state.simpleMode ? 'Simple' : 'Complet';
+    }
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState(); initTheme(); render();
+    }
+    function toggleMode() {
+      state.simpleMode = !state.simpleMode;
+      saveState(); initTheme(); render();
+      toast(state.simpleMode ? 'Mode Simple activé.' : 'Mode Complet activé.');
+    }
+    function toggleDrawer(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobile-backdrop').classList.toggle('hidden', !open);
+    }
+    function populateSidebarProps() {
+      const sel = document.getElementById('sidebar-prop');
+      sel.innerHTML = `<option value="all">Tous les biens (${state.properties.length})</option>` +
+        state.properties.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      sel.value = state.selectedPropertyId;
+    }
+    function onPropertyChange(val) {
+      state.selectedPropertyId = val; saveState(); render();
+    }
+    function navigate(view) {
+      state.view = view; saveState(); toggleDrawer(false); render();
+    }
+    function updateBadges() {
+      const soonCount = state.reminders.filter(r => !r.done && daysDiff(r.date) <= 3).length;
+      const lateRent = state.receipts.filter(r => r.status === 'En retard' || r.status === 'Partiel').length;
+      const pendingMuse = state.museDocs.filter(d => d.status === 'En attente de consigne').length;
+
+      const bCal = document.getElementById('nav-badge-cal');
+      bCal.textContent = soonCount; bCal.classList.toggle('hidden', soonCount === 0);
+      const bRent = document.getElementById('nav-badge-rent');
+      bRent.textContent = lateRent; bRent.classList.toggle('hidden', lateRent === 0);
+      const bMuse = document.getElementById('nav-badge-muse');
+      bMuse.textContent = pendingMuse; bMuse.classList.toggle('hidden', pendingMuse === 0);
+
+      document.querySelectorAll('#sidebar-nav .nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === state.view);
+      });
+    }
+    function exportBackupJSON() {
+      downloadBlob(`locus-sauvegarde-${TODAY_ISO}.json`, JSON.stringify(state, null, 2), 'application/json');
+      toast('Sauvegarde JSON téléchargée.');
+    }
+    function triggerRestore() { document.getElementById('restore-input').click(); }
+    function importBackupJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { state = JSON.parse(r.result); saveState(); populateSidebarProps(); initTheme(); render(); toast('Sauvegarde restaurée.'); }
+        catch (err) { toast('Fichier invalide.', 'urgent'); }
+      };
+      r.readAsText(f);
+    }
+    function resetDemo() {
+      state = buildDemoState(); saveState(); populateSidebarProps(); initTheme(); render();
+      toast('Données de démonstration réinitialisées.');
+    }
+
+    function openModal(title, html) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+    function closeModal() { document.getElementById('modal-overlay').classList.add('hidden'); }
+    function openPrint(label, html) {
+      document.getElementById('print-label').textContent = label;
+      document.getElementById('print-paper').innerHTML = html;
+      document.getElementById('print-overlay').classList.remove('hidden');
+    }
+    function closePrint() { document.getElementById('print-overlay').classList.add('hidden'); }
+
+    /* =====================================================================
+       ROUTER
+       ===================================================================== */
+    function render() {
+      destroyCharts();
+      updateBadges();
+      const main = document.getElementById('app-main');
+      switch (state.view) {
+        case 'accueil': renderAccueil(main); break;
+        case 'calendrier': renderCalendrier(main); break;
+        case 'biens': renderBiens(main); break;
+        case 'loyers': renderLoyers(main); break;
+        case 'charges': renderCharges(main); break;
+        case 'irl': renderIRL(main); break;
+        case 'compta': renderCompta(main); break;
+        case 'muse': renderMuse(main); break;
+        default: renderAccueil(main);
+      }
+    }
+
+    /* =====================================================================
+       VIEW 1 — ACCUEIL (Asymmetric Priority Layout, NO Bento Grid)
+       ===================================================================== */
+    function renderAccueil(el) {
+      const monthReceipts = filterArrByProp(state.receipts).filter(r => r.period === '2026-12');
+      const paidMonth = monthReceipts.reduce((s, r) => s + Number(r.paid || 0), 0);
+      const pendingMonth = monthReceipts.reduce((s, r) => s + Math.max(0, (Number(r.rentHC) + Number(r.charges)) - Number(r.paid || 0)), 0);
+
+      const yearLedger = filterArrByProp(state.ledger).filter(l => (l.date || '').startsWith('2026'));
+      const totalInc = yearLedger.filter(l => l.type === 'Recette').reduce((s, l) => s + Number(l.amount), 0);
+      const totalExp = yearLedger.filter(l => l.type !== 'Recette').reduce((s, l) => s + Number(l.amount), 0);
+      const netSavings = totalInc - totalExp;
+
+      const upcoming = filterArrByProp(state.reminders)
+        .filter(r => !r.done)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 6);
+
+      const topAlerts = state.watchAlerts.filter(a => !a.read).slice(0, 2);
+      const props = filteredProps();
+
+      el.innerHTML = `
+        <!-- Top Greeting & Hairline Figures (no puffy boxes) -->
+        <header class="pb-6 border-b hr-line flex flex-col md:flex-row md:items-end md:justify-between gap-5">
+          <div>
+            <p class="text-xs uppercase tracking-wider mb-1" style="color: var(--tertiary);">Lundi 21 décembre 2026</p>
+            <h1 class="font-serif text-3xl sm:text-[34px] leading-tight font-medium">Bonjour, voici l'essentiel</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-6 sm:gap-8">
+            <div>
+              <div class="text-xs" style="color: var(--muted);">Encaissé ce mois</div>
+              <div class="font-serif text-2xl num" style="color: var(--ok);">${fmtEUR(paidMonth, 0)}</div>
+            </div>
+            <div class="pl-6 sm:pl-8 border-l hr-line">
+              <div class="text-xs" style="color: var(--muted);">En attente / retard</div>
+              <div class="font-serif text-2xl num" style="color: ${pendingMonth > 0 ? 'var(--urgent)' : 'var(--ink)'};">${fmtEUR(pendingMonth, 0)}</div>
+            </div>
+            <div class="pl-6 sm:pl-8 border-l hr-line">
+              <div class="text-xs" style="color: var(--muted);">Épargne nette 2026</div>
+              <div class="font-serif text-2xl num">${fmtEUR(netSavings, 0)}</div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Asymmetric 2-column priority layout (~65% / ~35%) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-7">
+          <!-- LEFT: Priority 1 — À faire maintenant -->
+          <section class="lg:col-span-8 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif text-2xl font-medium">À faire maintenant</h2>
+              <button onclick="navigate('calendrier')" class="btn-link">Tout voir →</button>
+            </div>
+
+            <div class="border-t hr-line divide-y hr-line">
+              ${upcoming.length ? upcoming.map(r => `
+                <div class="py-3.5 flex items-start sm:items-center gap-3.5">
+                  <input type="checkbox" onchange="toggleReminder('${r.id}')" class="mt-1 sm:mt-0 w-4 h-4 accent-[#1D4D3E] cursor-pointer" title="Marquer comme fait" />
+                  <div class="shrink-0 w-[92px]">${countdownBadge(r.date, r.done)}</div>
+                  <div class="flex-1 min-w-0">
+                    <div class="font-medium text-[15px]">${escapeHtml(r.title)}</div>
+                    <div class="text-xs mt-0.5" style="color: var(--muted);">${escapeHtml(propName(r.propertyId))} · <span class="num">${fmtDateFR(r.date)}</span></div>
+                  </div>
+                  <button onclick="navigate('${r.link || 'calendrier'}')" class="btn-link shrink-0 text-sm">Ouvrir →</button>
+                </div>
+              `).join('') : `<p class="py-6 text-sm" style="color: var(--muted);">Tout est à jour. Rien d'urgent à signaler.</p>`}
+            </div>
+
+            <!-- Inline Quick Reminder -->
+            <form onsubmit="addQuickReminder(event)" class="pt-2 flex flex-col sm:flex-row gap-2">
+              <input name="title" required placeholder="Ajouter un rappel rapide…" class="field flex-1" />
+              <input name="date" type="date" required value="2026-12-23" class="field sm:w-40 num" />
+              <button type="submit" class="btn-secondary shrink-0">+ Rappel</button>
+            </form>
+          </section>
+
+          <!-- RIGHT: Priority 2 — Stacked hairline panels -->
+          <aside class="lg:col-span-4 space-y-6 lg:border-l hr-line lg:pl-7">
+            <!-- Mini-calendar -->
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs uppercase tracking-wider font-semibold" style="color: var(--muted);">Décembre 2026</h3>
+                <button onclick="navigate('calendrier')" class="btn-link text-xs">Mois complet</button>
+              </div>
+              ${buildMiniCalendarHTML('2026-12')}
+            </div>
+
+            <!-- PDF Dropzone for Muse -->
+            <div class="pt-5 border-t hr-line">
+              <h3 class="text-xs uppercase tracking-wider font-semibold mb-2" style="color: var(--muted);">Déposer un PDF pour Muse</h3>
+              <label ondragover="event.preventDefault()" ondrop="handleDropPDF(event, true)" class="block p-4 rounded-md border border-dashed text-center cursor-pointer hover:opacity-90" style="border-color: var(--tertiary); background: var(--tint);">
+                <input type="file" accept=".pdf,.csv,.json,.txt,image/*" class="hidden" onchange="handleFileInput(event, true)" />
+                <div class="text-sm font-medium" style="color: var(--ink);">Glissez un fichier ici</div>
+                <div class="text-xs mt-0.5" style="color: var(--muted);">ou cliquez — Muse vous demandera quoi en faire</div>
+              </label>
+            </div>
+
+            <!-- Latest Legal Watch -->
+            <div class="pt-5 border-t hr-line space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs uppercase tracking-wider font-semibold" style="color: var(--muse);">Veille des lois (2×/jour)</h3>
+                <button onclick="navigate('muse'); setMuseTab('veille');" class="btn-link text-xs">Voir</button>
+              </div>
+              <p class="text-xs" style="color: var(--muted);">Dernière vérif. : <strong style="color: var(--ink);">${escapeHtml(state.watchConfig.lastCheck)}</strong> · Prochaine à ${escapeHtml(state.watchConfig.time2)}</p>
+              <div class="space-y-2">
+                ${topAlerts.map(a => `
+                  <div class="text-xs pb-2 border-b hr-line last:border-b-0">
+                    <div class="font-medium">${escapeHtml(a.title)}</div>
+                    <div style="color: var(--muted);">${escapeHtml(a.source)} · ${a.date}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Below the fold: Priority 3 — Logements & Graphique -->
+        <section class="mt-10 pt-8 border-t hr-line space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-2xl font-medium">Situation des logements</h2>
+            <button onclick="navigate('biens')" class="btn-link">Gérer les baux →</button>
+          </div>
+          <div class="overflow-x-auto border-t hr-line">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Logement</th><th>Locataire</th><th class="text-right">Loyer CC</th><th>DPE</th><th>Zone</th><th>Statut déc.</th><th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${props.map(p => {
+                  const rc = state.receipts.find(r => r.propertyId === p.id && r.period === '2026-12');
+                  const st = rc ? rc.status : 'En attente';
+                  const stCls = st === 'Payé' ? 'b-ok' : st === 'En retard' ? 'b-urgent' : 'b-warn';
+                  return `
+                    <tr>
+                      <td class="font-medium">${escapeHtml(p.name)}</td>
+                      <td style="color: var(--muted);">${escapeHtml(p.tenantName)}</td>
+                      <td class="text-right num font-medium">${fmtEUR(p.rentHC + p.chargesProv)}</td>
+                      <td><span class="badge b-neutral num">${p.dpe}</span></td>
+                      <td class="text-xs">${p.tightZone ? 'Zone tendue' : 'Hors zone tendue'}</td>
+                      <td><span class="badge ${stCls}">${st}</span></td>
+                      <td class="text-right"><button onclick="navigate('loyers')" class="btn-link text-sm">Quittance →</button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mt-10 pt-8 border-t hr-line">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-serif text-2xl font-medium">Encaissements vs dépenses 2026</h2>
+            <button onclick="navigate('compta')" class="btn-link">Voir le livre de comptes →</button>
+          </div>
+          <div class="h-64 w-full"><canvas id="chart-home"></canvas></div>
+        </section>
+      `;
+
+      renderHomeChart(yearLedger);
+    }
+
+    function buildMiniCalendarHTML(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const firstDay = (new Date(y, m - 1, 1).getDay() + 6) % 7; // Monday = 0
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push('<div></div>');
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const hasTask = state.reminders.some(r => !r.done && r.date === iso);
+        const isToday = iso === TODAY_ISO;
+        cells.push(`
+          <button onclick="navigate('calendrier')" class="relative h-7 rounded text-xs num flex items-center justify-center hover:opacity-80"
+            style="${isToday ? 'background: var(--pine); color: #fff; font-weight: 600;' : 'color: var(--ink);'}">
+            ${d}
+            ${hasTask && !isToday ? '<span class="absolute bottom-0.5 w-1 h-1 rounded-full" style="background: var(--warn);"></span>' : ''}
+          </button>
+        `);
+      }
+      return `
+        <div class="grid grid-cols-7 gap-0.5 text-center text-[11px] mb-1" style="color: var(--tertiary);">
+          <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="grid grid-cols-7 gap-0.5">${cells.join('')}</div>
+      `;
+    }
+
+    function renderHomeChart(ledger) {
+      const canvas = document.getElementById('chart-home');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const c = chartColors();
+      const labels = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+      const inc = Array(12).fill(0), exp = Array(12).fill(0);
+      ledger.forEach(l => {
+        const m = parseInt((l.date || '').split('-')[1], 10) - 1;
+        if (m >= 0 && m < 12) { if (l.type === 'Recette') inc[m] += l.amount; else exp[m] += l.amount; }
+      });
+      charts.home = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Encaissements', data: inc, backgroundColor: c.pine, borderRadius: 3 },
+            { label: 'Dépenses', data: exp, backgroundColor: c.urgent, borderRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.tick, boxWidth: 10 } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: c.tick } },
+            y: { grid: { color: c.grid }, ticks: { color: c.tick } }
+          }
+        }
+      });
+    }
+
+    function addQuickReminder(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.reminders.push({
+        id: 'rem-' + Date.now(), title: fd.get('title'), date: fd.get('date'),
+        propertyId: state.selectedPropertyId, category: 'Général', done: false, notes: '', link: 'calendrier'
+      });
+      saveState(); render(); toast('Rappel ajouté.');
+    }
+    function toggleReminder(id) {
+      const r = state.reminders.find(x => x.id === id);
+      if (r) { r.done = !r.done; saveState(); render(); toast(r.done ? 'Tâche terminée.' : 'Tâche réouverte.'); }
+    }
+
+    /* =====================================================================
+       VIEW 2 — CALENDRIER & RAPPELS
+       ===================================================================== */
+    function renderCalendrier(el) {
+      let list = filterArrByProp(state.reminders);
+      if (state.calendarFilter === 'urgents') list = list.filter(r => !r.done && daysDiff(r.date) <= 3);
+      else if (state.calendarFilter === 'mois') list = list.filter(r => (r.date || '').startsWith(state.calendarMonth));
+      else if (state.calendarFilter === 'termines') list = list.filter(r => r.done);
+      else if (['Impayés','Charges','Fiscalité'].includes(state.calendarFilter)) list = list.filter(r => r.category === state.calendarFilter);
+      list = list.sort((a, b) => a.date.localeCompare(b.date));
+
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-serif text-3xl font-medium">Calendrier &amp; Rappels</h1>
+            <p class="text-sm mt-1" style="color: var(--muted);">Vos échéances automatiques et rappels personnels, classés par priorité (J-3, J-2, J-1, J-0).</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openReminderModal()" class="btn-primary">+ Nouveau rappel</button>
+          </div>
+        </header>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-b hr-line">
+          <div class="flex flex-wrap gap-0">
+            <button class="subtab ${state.calendarSubView==='countdown'?'active':''}" onclick="state.calendarSubView='countdown'; saveState(); render();">Compte à rebours (J-X)</button>
+            <button class="subtab ${state.calendarSubView==='month'?'active':''}" onclick="state.calendarSubView='month'; saveState(); render();">Calendrier mensuel</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pb-2">
+            ${[['tous','Tous'],['urgents','Urgents ≤ J-3'],['mois','Ce mois'],['Impayés','Impayés'],['Charges','Charges'],['Fiscalité','Fiscalité'],['termines','Terminés']].map(([k,lbl]) =>
+              `<button onclick="state.calendarFilter='${k}'; render();" class="btn-sm" style="${state.calendarFilter===k?'background:var(--pine-soft);color:var(--pine);border-color:var(--pine);':''}">${lbl}</button>`
+            ).join('')}
+          </div>
+        </div>
+
+        ${state.calendarSubView === 'countdown' ? `
+          <div class="mt-4 divide-y hr-line border-b hr-line">
+            ${list.length ? list.map(r => `
+              <div class="py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3">
+                <input type="checkbox" ${r.done?'checked':''} onchange="toggleReminder('${r.id}')" class="w-4 h-4 accent-[#1D4D3E] cursor-pointer" />
+                <div class="w-[96px] shrink-0">${countdownBadge(r.date, r.done)}</div>
+                <div class="flex-1 min-w-[200px]">
+                  <div class="font-medium ${r.done?'line-through opacity-60':''}">${escapeHtml(r.title)}</div>
+                  <div class="text-xs" style="color: var(--muted);">${escapeHtml(propName(r.propertyId))} · ${escapeHtml(r.category)} · <span class="num">${fmtDateFR(r.date)}</span></div>
+                </div>
+                <button onclick="deleteReminder('${r.id}')" class="btn-sm text-xs" style="color: var(--urgent);">Suppr.</button>
+              </div>
+            `).join('') : `<p class="py-8 text-sm" style="color: var(--muted);">Aucun rappel dans cette catégorie.</p>`}
+          </div>
+        ` : renderFullMonthGrid(state.calendarMonth)}
+      `;
+    }
+
+    function renderFullMonthGrid(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const firstDay = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push(`<div class="min-h-[84px] p-1.5 border-r border-b hr-line" style="background: var(--tint);"></div>`);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dayTasks = filterArrByProp(state.reminders).filter(r => r.date === iso);
+        const isToday = iso === TODAY_ISO;
+        cells.push(`
+          <div class="min-h-[84px] p-1.5 border-r border-b hr-line space-y-1" style="background: ${isToday ? 'var(--pine-soft)' : 'var(--surface)'};">
+            <div class="text-xs num font-medium" style="color: ${isToday ? 'var(--pine)' : 'var(--muted)'};">${d}</div>
+            ${dayTasks.map(t => `<div class="text-[11px] px-1.5 py-0.5 rounded truncate ${t.done?'b-ok':daysDiff(t.date)<=0?'b-urgent':'b-warn'}">${escapeHtml(t.title)}</div>`).join('')}
+          </div>
+        `);
+      }
+      return `
+        <div class="mt-4">
+          <div class="flex items-center justify-between mb-3">
+            <button onclick="shiftCalMonth(-1)" class="btn-sm">← Mois préc.</button>
+            <strong class="font-serif text-xl num">${ym}</strong>
+            <button onclick="shiftCalMonth(1)" class="btn-sm">Mois suiv. →</button>
+          </div>
+          <div class="border-t border-l hr-line rounded overflow-hidden">
+            <div class="grid grid-cols-7 text-center text-xs py-2 border-r border-b hr-line" style="background: var(--tint); color: var(--muted);">
+              <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
+            </div>
+            <div class="grid grid-cols-7">${cells.join('')}</div>
+          </div>
+        </div>
+      `;
+    }
+    function shiftCalMonth(delta) {
+      const [y, m] = state.calendarMonth.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      state.calendarMonth = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
+      saveState(); render();
+    }
+    function openReminderModal() {
+      openModal('Nouveau rappel', `
+        <form onsubmit="saveReminder(event)" class="space-y-3 text-sm">
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Titre *</label><input name="title" required class="field" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Date *</label><input type="date" name="date" required value="${TODAY_ISO}" class="field num" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Catégorie</label><select name="category" class="field"><option>Loyers</option><option>Charges</option><option>Impayés</option><option>Bail</option><option>Fiscalité</option></select></div>
+          </div>
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Logement</label><select name="propertyId" class="field"><option value="all">Tous les biens</option>${state.properties.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn-secondary">Annuler</button><button type="submit" class="btn-primary">Enregistrer</button></div>
+        </form>
+      `);
+    }
+    function saveReminder(e) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      state.reminders.push({ id: 'rem-' + Date.now(), title: fd.get('title'), date: fd.get('date'), category: fd.get('category'), propertyId: fd.get('propertyId'), done: false, link: 'calendrier' });
+      saveState(); closeModal(); render(); toast('Rappel enregistré.');
+    }
+    function deleteReminder(id) {
+      state.reminders = state.reminders.filter(r => r.id !== id); saveState(); render(); toast('Rappel supprimé.');
+    }
+
+    /* =====================================================================
+       VIEW 3 — BIENS & BAUX
+       ===================================================================== */
+    function renderBiens(el) {
+      const props = filteredProps();
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-serif text-3xl font-medium">Biens &amp; Baux</h1>
+            <p class="text-sm mt-1" style="color: var(--muted);">Vos logements, diagnostics DDT, assurances et contacts utiles.</p>
+          </div>
+          <button onclick="openPropModal()" class="btn-primary">+ Ajouter un bien</button>
+        </header>
+
+        <div class="space-y-8 mt-6">
+          ${props.map(p => `
+            <article class="panel p-6 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b hr-line">
+                <div>
+                  <h2 class="font-serif text-2xl font-medium">${escapeHtml(p.name)}</h2>
+                  <p class="text-sm" style="color: var(--muted);">${escapeHtml(p.address)}, ${p.postal} ${escapeHtml(p.city)} · ${p.surface} m² · ${escapeHtml(p.type)}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="printPropSheet('${p.id}')" class="btn-sm">Fiche A4</button>
+                  <button onclick="openPropModal('${p.id}')" class="btn-sm">Modifier</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div><div class="text-xs" style="color: var(--muted);">Loyer HC</div><div class="num font-semibold text-base">${fmtEUR(p.rentHC)}</div></div>
+                <div><div class="text-xs" style="color: var(--muted);">Provision charges</div><div class="num font-semibold text-base">${fmtEUR(p.chargesProv)}</div></div>
+                <div><div class="text-xs" style="color: var(--muted);">Dépôt de garantie</div><div class="num font-semibold text-base">${fmtEUR(p.deposit, 0)}</div></div>
+                <div><div class="text-xs" style="color: var(--muted);">DPE</div><div class="badge b-neutral num mt-0.5">Classe ${p.dpe} (val. ${fmtDateFR(p.dpeExpiry)})</div></div>
+              </div>
+
+              <div class="p-3 rounded tint-box text-xs" style="color: var(--muted);">
+                <strong style="color: var(--ink);">Zone tendue :</strong> ${escapeHtml(p.tightZoneNote)}
+                ${p.formerOwner ? ` · <strong>Historique :</strong> ${escapeHtml(p.formerOwner)}` : ''}
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 text-sm">
+                <div>
+                  <h4 class="text-xs uppercase tracking-wider font-semibold mb-1.5" style="color: var(--tertiary);">Locataire &amp; Bail</h4>
+                  <p class="font-medium">${escapeHtml(p.tenantName)}</p>
+                  <p class="text-xs" style="color: var(--muted);">${escapeHtml(p.tenantEmail)} · ${escapeHtml(p.tenantPhone)}</p>
+                  <p class="text-xs mt-1"><span class="badge ${p.art21Consent ? 'b-ok' : 'b-warn'}">${p.art21Consent ? 'E-mail autorisé (art. 21)' : 'Courrier papier requis'}</span> <button onclick="toggleArt21('${p.id}')" class="btn-link text-xs">modifier</button></p>
+                  <p class="text-xs mt-1" style="color: var(--muted);">Bail signé le <span class="num">${fmtDateFR(p.leaseDate)}</span> · IRL ${p.irlQuarter}</p>
+                </div>
+                <div>
+                  <h4 class="text-xs uppercase tracking-wider font-semibold mb-1.5" style="color: var(--tertiary);">Diagnostics &amp; Assurances</h4>
+                  <p class="text-xs">PNO : échéance <span class="num">${fmtDateFR(p.pnoExpiry)}</span></p>
+                  <p class="text-xs">MRH locataire : <span class="num">${fmtDateFR(p.mrhExpiry)}</span></p>
+                </div>
+                <div>
+                  <h4 class="text-xs uppercase tracking-wider font-semibold mb-1.5" style="color: var(--tertiary);">Contacts utiles</h4>
+                  <p class="text-xs">${escapeHtml(p.contacts?.syndic || '—')}</p>
+                  <p class="text-xs">${escapeHtml(p.contacts?.plombier || '—')}</p>
+                </div>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openPropModal(id = null) {
+      const p = id ? state.properties.find(x => x.id === id) : { id:'', name:'', address:'', postal:'', city:'', surface:40, type:'Nu', rentHC:550, chargesProv:50, deposit:550, dpe:'D', tenantName:'', tenantEmail:'', leaseDate:TODAY_ISO, irlQuarter:'T3', tightZone:false };
+      openModal(id ? 'Modifier le bien & bail' : 'Ajouter un bien', `
+        <form onsubmit="saveProp(event, '${p.id}')" class="space-y-3 text-sm">
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Nom du logement *</label><input name="name" required value="${escapeHtml(p.name)}" class="field" /></div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2"><label class="block text-xs mb-1" style="color:var(--muted);">Adresse</label><input name="address" value="${escapeHtml(p.address)}" class="field" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">CP</label><input name="postal" value="${escapeHtml(p.postal)}" class="field num" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Loyer HC (€)</label><input type="number" step="0.01" name="rentHC" value="${p.rentHC}" class="field num" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Provisions (€)</label><input type="number" step="0.01" name="chargesProv" value="${p.chargesProv}" class="field num" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">DPE</label><select name="dpe" class="field">${['A','B','C','D','E','F','G'].map(g=>`<option ${p.dpe===g?'selected':''}>${g}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Locataire</label><input name="tenantName" value="${escapeHtml(p.tenantName)}" class="field" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Email locataire</label><input type="email" name="tenantEmail" value="${escapeHtml(p.tenantEmail)}" class="field" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn-secondary">Annuler</button><button type="submit" class="btn-primary">Enregistrer</button></div>
+        </form>
+      `);
+    }
+    function saveProp(e, id) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const patch = {
+        name: fd.get('name'), address: fd.get('address'), postal: fd.get('postal'),
+        rentHC: Number(fd.get('rentHC')), chargesProv: Number(fd.get('chargesProv')),
+        dpe: fd.get('dpe'), tenantName: fd.get('tenantName'), tenantEmail: fd.get('tenantEmail')
+      };
+      if (id) Object.assign(state.properties.find(x => x.id === id), patch);
+      else state.properties.push({ id: 'prop-' + Date.now(), city:'', surface:40, type:'Nu', deposit: patch.rentHC, leaseDate: TODAY_ISO, irlQuarter:'T3', tightZone:false, tightZoneNote:'À vérifier sur service-public.gouv.fr', dpeExpiry:'2034-01-01', pnoExpiry:'2027-01-01', mrhExpiry:'2027-01-01', contacts:{}, ...patch });
+      saveState(); populateSidebarProps(); closeModal(); render(); toast('Bien enregistré.');
+    }
+    function printPropSheet(id) {
+      const p = state.properties.find(x => x.id === id);
+      openPrint(`Fiche récapitulative — ${p.name}`, `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:26px; margin-bottom:6px;">${escapeHtml(p.name)}</h1>
+        <p style="color:#666158; margin-bottom:20px;">${escapeHtml(p.address)}, ${p.postal} ${escapeHtml(p.city)} — ${p.surface} m² (${escapeHtml(p.type)})</p>
+        <p><strong>Locataire :</strong> ${escapeHtml(p.tenantName)} (${escapeHtml(p.tenantEmail)})</p>
+        <p><strong>Loyer HC :</strong> ${fmtEUR(p.rentHC)} · <strong>Provisions :</strong> ${fmtEUR(p.chargesProv)} · <strong>Dépôt :</strong> ${fmtEUR(p.deposit, 0)}</p>
+        <p><strong>DPE :</strong> Classe ${p.dpe} (valide jusqu'au ${fmtDateFR(p.dpeExpiry)})</p>
+        <p><strong>Zone :</strong> ${escapeHtml(p.tightZoneNote)}</p>
+      `);
+    }
+
+    /* =====================================================================
+       VIEW 4 — LOYERS & QUITTANCES
+       ===================================================================== */
+    function renderLoyers(el) {
+      const rows = filterArrByProp(state.receipts).filter(r => r.period === state.loyersMonth);
+      const lateRows = filterArrByProp(state.receipts).filter(r => r.status === 'En retard' || r.status === 'Partiel');
+
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-serif text-3xl font-medium">Loyers &amp; Quittances</h1>
+            <p class="text-sm mt-1" style="color: var(--muted);">Suivi des paiements, émission des quittances (art. 21) et procédure impayés.</p>
+          </div>
+        </header>
+
+        <div class="border-b hr-line flex items-center justify-between flex-wrap gap-2 mt-2">
+          <div>
+            <button class="subtab ${state.loyersTab==='quittances'?'active':''}" onclick="state.loyersTab='quittances'; saveState(); render();">Appels de fonds &amp; Quittances</button>
+            <button class="subtab ${state.loyersTab==='impayes'?'active':''}" onclick="state.loyersTab='impayes'; saveState(); render();">Retards &amp; Procédures (${lateRows.length})</button>
+          </div>
+          ${state.loyersTab === 'quittances' ? `
+            <div class="flex items-center gap-2 pb-2">
+              <input type="month" value="${state.loyersMonth}" onchange="state.loyersMonth=this.value; saveState(); render();" class="field w-auto py-1 num" />
+              <button onclick="generateMonthCalls('${state.loyersMonth}')" class="btn-sm">+ Générer</button>
+            </div>
+          ` : ''}
+        </div>
+
+        ${state.loyersTab === 'quittances' ? `
+          <div class="overflow-x-auto mt-4">
+            <table class="clean-table">
+              <thead>
+                <tr><th>Logement / Locataire</th><th class="text-right">Loyer HC</th><th class="text-right">Charges</th><th class="text-right">Total CC</th><th>Statut</th><th class="text-right">Actions</th></tr>
+              </thead>
+              <tbody>
+                ${rows.length ? rows.map(r => {
+                  const p = state.properties.find(x => x.id === r.propertyId) || state.properties[0];
+                  const cls = r.status === 'Payé' ? 'b-ok' : r.status === 'En retard' ? 'b-urgent' : 'b-warn';
+                  return `
+                    <tr>
+                      <td><div class="font-medium">${escapeHtml(p.name)}</div><div class="text-xs" style="color:var(--muted);">${escapeHtml(p.tenantName)}</div></td>
+                      <td class="text-right num">${fmtEUR(r.rentHC)}</td>
+                      <td class="text-right num">${fmtEUR(r.charges)}</td>
+                      <td class="text-right num font-semibold">${fmtEUR(r.rentHC + r.charges)}</td>
+                      <td><span class="badge ${cls}">${r.status}</span></td>
+                      <td class="text-right whitespace-nowrap space-x-1">
+                        ${r.status !== 'Payé' ? `<button onclick="partialPay('${r.id}')" class="btn-sm">Paiement partiel</button><button onclick="markRentPaid('${r.id}')" class="btn-sm" style="color:var(--ok);">Marquer payé</button>` : ''}
+                        <button onclick="openReceiptModal('${r.id}')" class="btn-sm">Quittance (Art. 21)</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="6" class="text-center py-8" style="color:var(--muted);">Aucun appel pour ce mois. Cliquez sur « + Générer ».</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="mt-5 space-y-5">
+            ${lateRows.length ? lateRows.map(r => {
+              const p = state.properties.find(x => x.id === r.propertyId) || state.properties[0];
+              const due = (r.rentHC + r.charges) - (r.paid || 0);
+              return `
+                <div class="panel p-6 space-y-4">
+                  <div class="flex flex-wrap justify-between gap-2 pb-3 border-b hr-line">
+                    <div>
+                      <h3 class="font-serif text-xl font-medium">${escapeHtml(p.name)} — ${escapeHtml(p.tenantName)}</h3>
+                      <p class="text-xs" style="color:var(--muted);">Période ${r.period} · Solde restant dû : <strong class="num" style="color:var(--urgent);">${fmtEUR(due)}</strong></p>
+                    </div>
+                    <span class="badge b-urgent">${r.status}</span>
+                  </div>
+                  <ol class="space-y-2 text-sm list-decimal list-inside">
+                    <li><strong>J+1 Rappel amiable</strong> — message courtois à ${escapeHtml(p.tenantEmail)}</li>
+                    <li><strong>J+7 Relance écrite</strong></li>
+                    <li><strong>J+15 Mise en demeure LRAR</strong></li>
+                    <li><strong>J+30 Clause résolutoire / Commandement de payer</strong> (délai légal <strong>${getClauseDelay(p.leaseDate).label}</strong>, art. 24 loi 89-462)</li>
+                  </ol>
+                  <div class="flex flex-wrap gap-2 pt-2">
+                    <button onclick="printLateLetter('${p.id}', ${due}, 'Rappel amiable')" class="btn-sm">Lettre Rappel (A4)</button>
+                    <button onclick="printLateLetter('${p.id}', ${due}, 'Mise en demeure LRAR')" class="btn-sm">Mise en demeure (A4)</button>
+                    <button onclick="addLateDeadline('${p.id}')" class="btn-sm" style="color:var(--pine);">+ Ajouter échéance J+15 au calendrier</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<p class="py-8 text-sm" style="color:var(--muted);">Aucun retard de paiement enregistré. Tout est à jour.</p>`}
+          </div>
+        `}
+      `;
+    }
+
+    function generateMonthCalls(period) {
+      let n = 0;
+      filteredProps().forEach(p => {
+        if (!state.receipts.some(r => r.propertyId === p.id && r.period === period)) {
+          state.receipts.push({ id: 'rc-' + Date.now() + n, propertyId: p.id, period, rentHC: p.rentHC, charges: p.chargesProv, paid: 0, status: 'En attente', payDate: '' });
+          n++;
+        }
+      });
+      saveState(); render(); toast(n ? `${n} appel(s) généré(s).` : 'Appels déjà présents.');
+    }
+    function markRentPaid(id) {
+      const r = state.receipts.find(x => x.id === id);
+      if (r) { r.status = 'Payé'; r.paid = r.rentHC + r.charges; r.payDate = TODAY_ISO; saveState(); render(); toast('Loyer marqué comme payé.'); }
+    }
+    function openReceiptModal(id) {
+      const r = state.receipts.find(x => x.id === id);
+      const p = state.properties.find(x => x.id === r.propertyId);
+      const kind = r.status === 'Payé' ? 'Quittance de loyer' : r.status === 'Partiel' ? 'Reçu de paiement partiel' : 'Avis d\'échéance';
+      const txt = `Bonjour ${p.tenantName},\n\nVeuillez trouver votre ${kind.toLowerCase()} pour la période ${r.period} :\n- Loyer hors charges : ${fmtEUR(r.rentHC)}\n- Provision sur charges : ${fmtEUR(r.charges)}\n- Total : ${fmtEUR(r.rentHC + r.charges)}\n\nCordialement,`;
+      openModal(`${kind} — ${p.name}`, `
+        <p class="text-sm mb-4" style="color:var(--muted);">Locataire : <strong>${escapeHtml(p.tenantName)}</strong> (${escapeHtml(p.tenantEmail)})</p>
+        ${p.art21Consent ? '' : `<p class="text-xs mb-3 p-2 rounded b-warn">Pas d'accord exprès du locataire pour l'envoi par e-mail (art. 21) : imprimez le PDF et envoyez-le par courrier.</p>`}
+        ${r.status === 'Payé' ? '' : `<p class="text-xs mb-3" style="color:var(--muted);">Le solde n'est pas à 0 € : ce document n'est pas une quittance.</p>`}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button onclick="printReceiptA4('${r.id}')" class="btn-primary">Aperçu &amp; PDF A4</button>
+          <button onclick="downloadEML('${p.tenantEmail}', '${kind} ${r.period}', \`${txt.replace(/`/g,'')}\`, '${kind.toLowerCase().replace(/ /g,'-')}-${r.period}.eml')" class="btn-secondary">Télécharger brouillon .eml</button>
+          <button onclick="copyText(\`${txt.replace(/`/g,'')}\`, 'Texte de la quittance copié.')" class="btn-secondary">Copier le texte</button>
+          <button onclick="queueMuseSend('${r.id}')" class="btn-secondary" style="color:var(--muse); border-color:var(--muse-border);">Demander à Muse d'envoyer</button>
+        </div>
+      `);
+    }
+    function queueMuseSend(receiptId) {
+      const r = state.receipts.find(x => x.id === receiptId);
+      const p = state.properties.find(x => x.id === r.propertyId);
+      state.museChat.push({
+        id: 'mc-' + Date.now(), role: 'muse', time: 'À l\'instant',
+        text: `Demande mise en file d'attente : envoyer la quittance ${r.period} à ${p.tenantName} (${p.tenantEmail}) après votre validation.`
+      });
+      saveState(); closeModal(); toast('Demande ajoutée dans la boîte Muse.', 'muse');
+    }
+    function printReceiptA4(id) {
+      const r = state.receipts.find(x => x.id === id);
+      const p = state.properties.find(x => x.id === r.propertyId);
+      const kind = r.status === 'Payé' ? 'QUITTANCE DE LOYER' : r.status === 'Partiel' ? 'REÇU DE PAIEMENT PARTIEL' : 'AVIS D\'ÉCHÉANCE';
+      closeModal();
+      openPrint(`${kind} — ${r.period}`, `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:26px; border-bottom:1.5px solid #1D4D3E; padding-bottom:10px;">${kind}</h1>
+        <p style="margin-top:16px;"><strong>Logement :</strong> ${escapeHtml(p.name)}, ${escapeHtml(p.address)} ${p.postal} ${escapeHtml(p.city)}</p>
+        <p><strong>Locataire :</strong> ${escapeHtml(p.tenantName)} · <strong>Période :</strong> ${r.period}</p>
+        <table style="width:100%; border-collapse:collapse; margin:22px 0;">
+          <tr style="border-bottom:1px solid #DFDAD0;"><td style="padding:10px 0;">Loyer hors charges</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(r.rentHC)}</td></tr>
+          <tr style="border-bottom:1px solid #DFDAD0;"><td style="padding:10px 0;">Provision sur charges</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(r.charges)}</td></tr>
+          <tr style="font-weight:bold;"><td style="padding:12px 0;">Total</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(r.rentHC + r.charges)}</td></tr>
+        </table>
+        <p style="font-size:12px; color:#666158;">Document remis gratuitement conformément à l'article 21 de la loi n° 89-462 du 6 juillet 1989.</p>
+      `);
+    }
+    function printLateLetter(propId, due, title) {
+      const p = state.properties.find(x => x.id === propId);
+      openPrint(title, `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:24px; border-bottom:1px solid #9E2A2B; padding-bottom:8px;">${escapeHtml(title)}</h1>
+        <p style="margin-top:16px;">À l'attention de <strong>${escapeHtml(p.tenantName)}</strong><br>${escapeHtml(p.address)}, ${p.postal} ${escapeHtml(p.city)}</p>
+        <p style="margin-top:16px;">Sauf erreur de notre part, le solde locatif d'un montant de <strong>${fmtEUR(due)}</strong> reste impayé à ce jour.</p>
+        <p style="margin-top:12px; font-size:13px; color:#666158;">Rappel : en cas de commandement de payer par commissaire de justice, le délai légal de régularisation est de 6 semaines (art. 24 loi n° 89-462).</p>
+      `);
+    }
+    function addLateDeadline(propId) {
+      state.reminders.push({ id: 'rem-' + Date.now(), title: 'Suivi relance impayé (J+15)', date: '2027-01-05', propertyId: propId, category: 'Impayés', done: false, link: 'loyers' });
+      saveState(); toast('Échéance ajoutée au calendrier.');
+    }
+
+    /* =====================================================================
+       VIEW 5 — CHARGES & RÉGULARISATION (3-step wizard)
+       ===================================================================== */
+    function renderCharges(el) {
+      const p = primaryProp();
+      const items = state.chargeItems.filter(x => x.propertyId === p.id);
+      const days = Math.max(1, Math.min(365, daysBetweenDates(state.regPeriod.start, state.regPeriod.end) + 1));
+      const prorata = days / 365;
+
+      const totalPaidOwner = items.reduce((s, x) => s + x.amount * (x.share / 100), 0);
+      const recupFull = items.filter(x => x.kind === 'recup').reduce((s, x) => s + x.amount * (x.share / 100), 0);
+      const recupProrata = recupFull * prorata;
+      const provPaid = p.chargesProv * 12 * prorata;
+      const diff = recupProrata - provPaid;
+      const newProv = Math.round((recupFull / 12) * 100) / 100;
+
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-serif text-3xl font-medium">Charges &amp; Régularisation</h1>
+            <p class="text-sm mt-1" style="color: var(--muted);">En 3 étapes simples : factures reçues → comparaison → envoi du décompte (art. 23).</p>
+          </div>
+          <span class="badge b-neutral">${escapeHtml(p.name)}</span>
+        </header>
+
+        <!-- Étape 1 -->
+        <section class="mt-6 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-serif text-xl font-medium">Étape 1 — Factures reçues par le propriétaire</h2>
+            <button onclick="openChargeModal('${p.id}')" class="btn-sm">+ Ajouter une facture</button>
+          </div>
+          <div class="overflow-x-auto border-t hr-line">
+            <table class="clean-table">
+              <thead><tr><th>Libellé</th><th>Catégorie</th><th>Décret 87-713</th><th class="text-right">Montant annuel</th><th class="text-right">Action</th></tr></thead>
+              <tbody>
+                ${items.map(x => `
+                  <tr>
+                    <td class="font-medium">${escapeHtml(x.label)}</td>
+                    <td style="color:var(--muted);">${escapeHtml(x.cat)}</td>
+                    <td><span class="badge ${x.kind==='recup'?'b-ok':'b-neutral'}">${x.kind==='recup'?'Récupérable locataire':'Propriétaire seul'}</span></td>
+                    <td class="text-right num">${fmtEUR(x.amount)}</td>
+                    <td class="text-right"><button onclick="delChargeItem('${x.id}')" class="btn-sm text-xs" style="color:var(--urgent);">Suppr.</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Étape 2 -->
+        <section class="mt-8 pt-6 border-t hr-line space-y-4">
+          <h2 class="font-serif text-xl font-medium">Étape 2 — Comparaison avec les provisions versées</h2>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <label>Du <input type="date" value="${state.regPeriod.start}" onchange="state.regPeriod.start=this.value; saveState(); render();" class="field inline-block w-auto ml-1 num" /></label>
+            <label>au <input type="date" value="${state.regPeriod.end}" onchange="state.regPeriod.end=this.value; saveState(); render();" class="field inline-block w-auto ml-1 num" /></label>
+            <span class="text-xs" style="color:var(--muted);">(${days} jours — prorata temporis automatique)</span>
+          </div>
+
+          <div class="panel p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-6 text-sm flex-1">
+              <div><div class="text-xs" style="color:var(--muted);">Total payé proprio</div><div class="num font-semibold text-lg">${fmtEUR(totalPaidOwner)}</div></div>
+              <div><div class="text-xs" style="color:var(--muted);">Charges récupérables</div><div class="num font-semibold text-lg">${fmtEUR(recupProrata)}</div></div>
+              <div><div class="text-xs" style="color:var(--muted);">Provisions versées</div><div class="num font-semibold text-lg">${fmtEUR(provPaid)}</div></div>
+            </div>
+            <div class="md:pl-6 md:border-l hr-line">
+              <div class="text-xs" style="color:var(--muted);">${diff > 0 ? 'Le locataire vous doit' : 'Vous devez rembourser'}</div>
+              <div class="font-serif text-3xl num" style="color:${diff > 0 ? 'var(--urgent)' : 'var(--ok)'};">${fmtEUR(Math.abs(diff))}</div>
+              <div class="text-xs mt-1" style="color:var(--muted);">Nouvelle provision conseillée : <strong class="num">${fmtEUR(newProv)} / mois</strong></div>
+            </div>
+          </div>
+
+          <details class="text-sm tint-box p-3.5">
+            <summary class="cursor-pointer font-medium">Puis-je augmenter les charges en cours d'année ?</summary>
+            <p class="text-xs mt-2" style="color:var(--muted);">Non, en principe les provisions mensuelles ne s'ajustent qu'à la régularisation annuelle justifiée par le décompte (ou sur budget prévisionnel du syndic). Décompte à envoyer 1 mois avant ; justificatifs tenus 6 mois à disposition (art. 23 loi 89-462).</p>
+          </details>
+        </section>
+
+        <!-- Étape 3 -->
+        <section class="mt-8 pt-6 border-t hr-line flex flex-wrap gap-2.5">
+          <button onclick="printRegulA4('${p.id}', ${recupProrata}, ${provPaid}, ${diff}, ${newProv})" class="btn-primary">Décompte officiel A4 (Art. 23)</button>
+          <button onclick="applyNewProv('${p.id}', ${newProv})" class="btn-secondary">Appliquer nouvelle provision (${fmtEUR(newProv)})</button>
+          <button onclick="addRegulReminder('${p.id}')" class="btn-secondary">+ Rappel J+30 au calendrier</button>
+        </section>
+      `;
+    }
+    function daysBetweenDates(a, b) {
+      return Math.max(0, Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000));
+    }
+    function openChargeModal(propId) {
+      openModal('Ajouter une facture de charge', `
+        <form onsubmit="saveChargeItem(event, '${propId}')" class="space-y-3 text-sm">
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Modèle rapide</label>
+            <select onchange="const p=CHARGE_PRESETS[this.value]; if(p){this.form.label.value=p.label; this.form.cat.value=p.cat; this.form.kind.value=p.kind;}" class="field">
+              <option value="">— Choisir —</option>
+              ${CHARGE_PRESETS.map((c,i)=>`<option value="${i}">${escapeHtml(c.label)} (${c.kind==='recup'?'Récupérable':'Proprio'})</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Libellé *</label><input name="label" required class="field" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Catégorie</label><input name="cat" value="Charges" class="field" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Montant (€) *</label><input name="amount" type="number" step="0.01" required class="field num" /></div>
+          </div>
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Répartition</label><select name="kind" class="field"><option value="recup">Récupérable locataire</option><option value="proprio">Propriétaire seul</option></select></div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn-secondary">Annuler</button><button type="submit" class="btn-primary">Ajouter</button></div>
+        </form>
+      `);
+    }
+    function saveChargeItem(e, propId) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      state.chargeItems.push({ id: 'ci-' + Date.now(), propertyId: propId, label: fd.get('label'), cat: fd.get('cat'), amount: Number(fd.get('amount')), share: 100, kind: fd.get('kind') });
+      saveState(); closeModal(); render(); toast('Facture ajoutée.');
+    }
+    function delChargeItem(id) { state.chargeItems = state.chargeItems.filter(x => x.id !== id); saveState(); render(); }
+    function applyNewProv(propId, val) {
+      const p = state.properties.find(x => x.id === propId);
+      if (p) { p.chargesProv = val; saveState(); render(); toast(`Nouvelle provision (${fmtEUR(val)}) appliquée au bail.`); }
+    }
+    function addRegulReminder(propId) {
+      state.reminders.push({ id: 'rem-' + Date.now(), title: 'Vérifier règlement régularisation des charges', date: '2027-01-20', propertyId: propId, category: 'Charges', done: false, link: 'charges' });
+      saveState(); toast('Rappel J+30 ajouté au calendrier.');
+    }
+    function printRegulA4(propId, recup, prov, diff, newProv) {
+      const p = state.properties.find(x => x.id === propId);
+      openPrint('Décompte de régularisation (Art. 23)', `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:24px; border-bottom:1.5px solid #1D4D3E; padding-bottom:8px;">DÉCOMPTE DE RÉGULARISATION DES CHARGES</h1>
+        <p style="margin-top:14px;"><strong>Logement :</strong> ${escapeHtml(p.name)} · <strong>Locataire :</strong> ${escapeHtml(p.tenantName)}</p>
+        <table style="width:100%; border-collapse:collapse; margin:20px 0;">
+          <tr style="border-bottom:1px solid #DFDAD0;"><td style="padding:9px 0;">Charges réelles récupérables (décret n° 87-713)</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(recup)}</td></tr>
+          <tr style="border-bottom:1px solid #DFDAD0;"><td style="padding:9px 0;">Provisions déjà versées</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(prov)}</td></tr>
+          <tr style="font-weight:bold;"><td style="padding:10px 0;">${diff>0?'Solde dû par le locataire':'Trop-perçu à rembourser'}</td><td style="text-align:right; font-family:'IBM Plex Mono',monospace;">${fmtEUR(Math.abs(diff))}</td></tr>
+        </table>
+        <p style="font-size:12px; color:#666158;">Nouvelle provision mensuelle recommandée : <strong>${fmtEUR(newProv)}</strong>. Justificatifs tenus 6 mois à disposition (art. 23 loi 89-462).</p>
+      `);
+    }
+
+    /* =====================================================================
+       VIEW 6 — RÉVISION LOYER IRL
+       ===================================================================== */
+    function renderIRL(el) {
+      const p = primaryProp();
+      const qRows = IRL_TABLE.filter(x => x.q === p.irlQuarter).sort((a, b) => b.year - a.year);
+      const latest = qRows[0] || IRL_TABLE[IRL_TABLE.length - 1];
+      const prev = qRows[1] || latest;
+      const newRent = Math.round((p.rentHC * (latest.val / prev.val)) * 100) / 100;
+      const deltaM = newRent - p.rentHC;
+      const frozen = p.dpe === 'F' || p.dpe === 'G';
+
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line">
+          <h1 class="font-serif text-3xl font-medium">Révision loyer IRL</h1>
+          <p class="text-sm mt-1" style="color: var(--muted);">Calcul officiel INSEE (base 100 T4 1998) — délai de 1 an après la date anniversaire.</p>
+        </header>
+
+        <div class="panel p-6 mt-6 space-y-4">
+          <div class="flex flex-wrap justify-between gap-2">
+            <h2 class="font-serif text-2xl font-medium">${escapeHtml(p.name)}</h2>
+            <span class="badge ${frozen?'b-urgent':'b-ok'}">DPE ${p.dpe} ${frozen?'— Loyer gelé':''}</span>
+          </div>
+          <p class="text-sm" style="color: var(--muted);">Formule : <span class="num">${fmtEUR(p.rentHC)} × (${latest.val.toFixed(2)} / ${prev.val.toFixed(2)}) = <strong>${fmtEUR(newRent)}</strong></span> (+${fmtEUR(deltaM)}/mois · +${fmtEUR(deltaM*12)}/an)</p>
+          <div class="flex flex-wrap gap-2">
+            <button ${frozen?'disabled':''} onclick="applyNewRent('${p.id}', ${newRent})" class="btn-primary">Appliquer au bail (${fmtEUR(newRent)})</button>
+            <button onclick="printIRLLetter('${p.id}', ${newRent}, ${latest.val}, '${latest.q} ${latest.year}')" class="btn-secondary">Lettre de révision A4</button>
+          </div>
+        </div>
+
+        <section class="mt-8">
+          <h3 class="font-serif text-xl font-medium mb-3">Tableau officiel INSEE IRL (2023 T4 → 2026 T3)</h3>
+          <div class="overflow-x-auto border-t hr-line">
+            <table class="clean-table">
+              <thead><tr><th>Trimestre</th><th class="text-right">Indice IRL</th><th class="text-right">Variation / an</th><th>Publication JO</th></tr></thead>
+              <tbody>
+                ${[...IRL_TABLE].reverse().map(x => `
+                  <tr>
+                    <td class="num font-medium">${x.year} ${x.q}</td>
+                    <td class="text-right num">${x.val.toFixed(2)}</td>
+                    <td class="text-right num">+${x.yoy.toFixed(2)} %</td>
+                    <td style="color:var(--muted);">${x.jo}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+    function applyNewRent(id, val) {
+      const p = state.properties.find(x => x.id === id);
+      if (p) { p.rentHC = val; saveState(); render(); toast(`Loyer HC révisé à ${fmtEUR(val)}.`); }
+    }
+    function printIRLLetter(id, newRent, val, label) {
+      const p = state.properties.find(x => x.id === id);
+      openPrint('Lettre de révision IRL', `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:24px; border-bottom:1.5px solid #1D4D3E; padding-bottom:8px;">AVIS DE RÉVISION ANNUELLE DU LOYER</h1>
+        <p style="margin-top:16px;">Logement : <strong>${escapeHtml(p.name)}</strong> · Locataire : <strong>${escapeHtml(p.tenantName)}</strong></p>
+        <p style="margin-top:12px;">Conformément à l'article 17-1 de la loi n° 89-462 et à l'indice IRL ${label} (${val}), votre nouveau loyer hors charges est fixé à <strong>${fmtEUR(newRent)}</strong>.</p>
+      `);
+    }
+
+    /* =====================================================================
+       VIEW 7 — COMPTABILITÉ & IMPÔTS
+       ===================================================================== */
+    function renderCompta(el) {
+      const entries = filterArrByProp(state.ledger).filter(l => (l.date||'').startsWith(state.comptaYear)).sort((a,b)=>b.date.localeCompare(a.date));
+      const inc = entries.filter(e=>e.type==='Recette').reduce((s,e)=>s+e.amount,0);
+      const exp = entries.filter(e=>e.type!=='Recette').reduce((s,e)=>s+e.amount,0);
+
+      const sumCat = c => entries.filter(e=>e.cat2044===c).reduce((s,e)=>s+e.amount,0);
+      const l211 = sumCat('211'), l223 = sumCat('223'), l224 = sumCat('224'), l227 = sumCat('227'), l229 = sumCat('229'), l250 = sumCat('250');
+      const reelNet = l211 - (l223 + l224 + l227 + l229 + l250);
+      const microBase = l211 * 0.70;
+
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-serif text-3xl font-medium">Comptabilité &amp; Impôts</h1>
+            <p class="text-sm mt-1" style="color: var(--muted);">Livre de comptes, courbes 2026 et préparation 2044 / LMNP.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportLedgerCSV()" class="btn-secondary">Export CSV</button>
+            <button onclick="openLedgerModal()" class="btn-primary">+ Écriture</button>
+          </div>
+        </header>
+
+        <div class="border-b hr-line mt-2">
+          <button class="subtab ${state.comptaTab==='livre'?'active':''}" onclick="state.comptaTab='livre'; saveState(); render();">Livre de comptes &amp; Courbes</button>
+          <button class="subtab ${state.comptaTab==='impots'?'active':''}" onclick="state.comptaTab='impots'; saveState(); render();">Préparation déclaration d'impôts</button>
+        </div>
+
+        ${state.comptaTab === 'livre' ? `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            <div><h3 class="text-xs uppercase tracking-wider mb-2" style="color:var(--muted);">Trésorerie cumulée 2026</h3><div class="h-52"><canvas id="chart-cum"></canvas></div></div>
+            <div><h3 class="text-xs uppercase tracking-wider mb-2" style="color:var(--muted);">Recettes vs dépenses</h3><div class="h-52"><canvas id="chart-io"></canvas></div></div>
+          </div>
+
+          <div class="overflow-x-auto mt-8 border-t hr-line">
+            <table class="clean-table">
+              <thead><tr><th>Date</th><th>Libellé</th><th>Cat. 2044</th><th>Type</th><th class="text-right">Montant</th></tr></thead>
+              <tbody>
+                ${entries.map(e => `
+                  <tr>
+                    <td class="num text-xs" style="color:var(--muted);">${fmtDateFR(e.date)}</td>
+                    <td class="font-medium">${escapeHtml(e.label)}</td>
+                    <td class="num text-xs">${e.cat2044}</td>
+                    <td><span class="badge ${e.type==='Recette'?'b-ok':'b-neutral'}">${e.type}</span></td>
+                    <td class="text-right num font-medium" style="color:${e.type==='Recette'?'var(--ok)':'var(--urgent)'};">${e.type==='Recette'?'+':'−'}${fmtEUR(e.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div class="panel p-6 space-y-2">
+              <div class="text-xs uppercase tracking-wider" style="color:var(--muted);">Location nue — Micro-foncier</div>
+              <div class="font-serif text-3xl num">${fmtEUR(microBase, 0)}</div>
+              <p class="text-xs" style="color:var(--muted);">Plafond 15 000 € · abattement forfaitaire 30 %.</p>
+            </div>
+            <div class="panel p-6 space-y-2" style="border-color:var(--pine);">
+              <div class="text-xs uppercase tracking-wider" style="color:var(--pine);">Location nue — Régime réel (2044)</div>
+              <div class="font-serif text-3xl num">${fmtEUR(reelNet, 0)}</div>
+              <p class="text-xs" style="color:var(--muted);">Déficit foncier reportable : 10 700 € (21 400 € rénovation énergétique jusqu'au 31/12/2027).</p>
+            </div>
+          </div>
+
+          <div class="panel p-6 mt-6 space-y-2 text-sm">
+            <div class="flex justify-between border-b hr-line pb-1.5"><span>211 — Loyers encaissés</span><span class="num font-medium">${fmtEUR(l211)}</span></div>
+            <div class="flex justify-between border-b hr-line pb-1.5"><span>223 — Assurances (PNO)</span><span class="num">${fmtEUR(l223)}</span></div>
+            <div class="flex justify-between border-b hr-line pb-1.5"><span>224 — Travaux entretien/réparation</span><span class="num">${fmtEUR(l224)}</span></div>
+            <div class="flex justify-between border-b hr-line pb-1.5"><span>227 — Taxe foncière (hors TEOM)</span><span class="num">${fmtEUR(l227)}</span></div>
+            <div class="flex justify-between border-b hr-line pb-1.5"><span>229 — Charges copropriété</span><span class="num">${fmtEUR(l229)}</span></div>
+            <div class="flex justify-between"><span>250 — Intérêts d'emprunt</span><span class="num">${fmtEUR(l250)}</span></div>
+          </div>
+
+          <div class="tint-box p-4 mt-4 text-xs" style="color:var(--muted);">
+            <strong style="color:var(--ink);">LMNP Micro-BIC revenus 2026 :</strong> plafond <strong>83 600 €</strong>, abattement <strong>50 %</strong> (longue durée / classé). Meublé de tourisme non classé : 15 000 € / 30 %.
+          </div>
+        `}
+      `;
+
+      if (state.comptaTab === 'livre' && typeof Chart !== 'undefined') {
+        const c = chartColors();
+        const labels = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+        const mInc = Array(12).fill(0), mExp = Array(12).fill(0), cum = [];
+        entries.forEach(l => {
+          const m = parseInt((l.date||'').split('-')[1],10)-1;
+          if (m>=0 && m<12) { if (l.type==='Recette') mInc[m]+=l.amount; else mExp[m]+=l.amount; }
+        });
+        let r = 0; for (let i=0;i<12;i++){ r += mInc[i]-mExp[i]; cum.push(r); }
+        charts.cum = new Chart(document.getElementById('chart-cum'), {
+          type:'line',
+          data:{ labels, datasets:[{ label:'Trésorerie cumulée', data:cum, borderColor:c.pine, backgroundColor:'transparent', tension:0.3 }] },
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false }, ticks:{ color:c.tick } }, y:{ grid:{ color:c.grid }, ticks:{ color:c.tick } } } }
+        });
+        charts.io = new Chart(document.getElementById('chart-io'), {
+          type:'bar',
+          data:{ labels, datasets:[{ label:'Recettes', data:mInc, backgroundColor:c.pine }, { label:'Dépenses', data:mExp, backgroundColor:c.urgent }] },
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false }, ticks:{ color:c.tick } }, y:{ grid:{ color:c.grid }, ticks:{ color:c.tick } } } }
+        });
+      }
+    }
+    function openLedgerModal() {
+      openModal('Ajouter une écriture', `
+        <form onsubmit="saveLedgerEntry(event)" class="space-y-3 text-sm">
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Date</label><input type="date" name="date" required value="${TODAY_ISO}" class="field num" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Type</label><select name="type" class="field"><option>Recette</option><option>Dépense déductible</option><option>Dépense non déductible</option></select></div>
+          </div>
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Libellé *</label><input name="label" required class="field" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Montant (€) *</label><input type="number" step="0.01" name="amount" required class="field num" /></div>
+            <div><label class="block text-xs mb-1" style="color:var(--muted);">Catégorie 2044</label><select name="cat2044" class="field"><option>211</option><option>223</option><option>224</option><option>227</option><option>229</option><option>250</option><option>—</option></select></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn-secondary">Annuler</button><button type="submit" class="btn-primary">Enregistrer</button></div>
+        </form>
+      `);
+    }
+    function saveLedgerEntry(e) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      state.ledger.push({ id: 'lg-' + Date.now(), propertyId: primaryProp().id, date: fd.get('date'), type: fd.get('type'), label: fd.get('label'), amount: Number(fd.get('amount')), cat2044: fd.get('cat2044') });
+      saveState(); closeModal(); render(); toast('Écriture ajoutée.');
+    }
+    function exportLedgerCSV() {
+      const rows = [['Date','Type','2044','Libelle','Montant']];
+      state.ledger.forEach(l => rows.push([l.date, l.type, l.cat2044, `"${l.label}"`, l.amount]));
+      downloadBlob('locus-comptabilite-2026.csv', rows.map(r=>r.join(';')).join('\n'), 'text/csv;charset=utf-8');
+      toast('CSV exporté.');
+    }
+
+    /* =====================================================================
+       VIEW 8 — DOCUMENTS, MUSE & VEILLE
+       ===================================================================== */
+    function setMuseTab(tab) { state.museTab = tab; saveState(); render(); }
+
+    function renderMuse(el) {
+      el.innerHTML = `
+        <header class="pb-5 border-b hr-line">
+          <h1 class="font-serif text-3xl font-medium">Documents, Muse &amp; Veille</h1>
+          <p class="text-sm mt-1" style="color: var(--muted);">Déposez un PDF pour Muse, choisissez ce que vous exportez et suivez la veille législative (2×/jour).</p>
+        </header>
+
+        <div class="border-b hr-line mt-2">
+          <button class="subtab ${state.museTab==='boite'?'active':''}" onclick="setMuseTab('boite')">Boîte PDF &amp; Dialogue Muse</button>
+          <button class="subtab ${state.museTab==='exports'?'active':''}" onclick="setMuseTab('exports')">Exports pour Muse</button>
+          <button class="subtab ${state.museTab==='veille'?'active':''}" onclick="setMuseTab('veille')">Veille des lois (1–2×/jour)</button>
+        </div>
+
+        ${state.museTab === 'boite' ? `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 mt-6">
+            <!-- Left: Dropzone & Dialogue -->
+            <div class="lg:col-span-7 space-y-5">
+              <label ondragover="event.preventDefault()" ondrop="handleDropPDF(event, false)" class="block p-6 rounded-lg border border-dashed text-center cursor-pointer" style="border-color: var(--muse); background: var(--muse-soft);">
+                <input type="file" accept=".pdf,.csv,.json,.txt,image/*" class="hidden" onchange="handleFileInput(event, false)" />
+                <div class="font-medium text-sm" style="color: var(--muse);">Déposez un PDF, relevé syndic ou avis de taxe foncière</div>
+                <div class="text-xs mt-1" style="color: var(--muted);">Muse vous demandera automatiquement ce que vous voulez en faire et l'enregistrera dans sa mémoire.</div>
+              </label>
+
+              <div class="space-y-3">
+                ${state.museChat.map(m => `
+                  <div class="p-4 rounded-lg ${m.role==='muse'?'panel':'tint-box'} space-y-2">
+                    <div class="flex justify-between text-xs" style="color:var(--muted);">
+                      <strong style="color:${m.role==='muse'?'var(--muse)':'var(--ink)'};">${m.role==='muse'?'Muse':'Vous'}</strong>
+                      <span>${escapeHtml(m.time)}</span>
+                    </div>
+                    <p class="text-sm">${escapeHtml(m.text)}</p>
+                    ${m.docId ? `
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${['Extraire les charges récupérables','Classer pour les impôts 2044','Mettre à jour le bail & rappels','Juste mémoriser'].map(act =>
+                          `<button onclick="replyMuse('${escapeHtml(act)}', '${m.docId}')" class="btn-sm text-xs">${act}</button>`
+                        ).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+
+              <form onsubmit="submitMuseReply(event)" class="flex gap-2">
+                <input name="msg" required placeholder="Répondre librement à Muse…" class="field flex-1" />
+                <button type="submit" class="btn-primary">Envoyer</button>
+              </form>
+            </div>
+
+            <!-- Right: Mémoire persistante de Muse -->
+            <div class="lg:col-span-5 space-y-4 lg:border-l hr-line lg:pl-6">
+              <div class="flex items-center justify-between">
+                <h3 class="font-serif text-xl font-medium">Mémoire de Muse</h3>
+                <button onclick="openAddMemoryModal()" class="btn-sm">+ Consigne</button>
+              </div>
+              <div class="space-y-3">
+                ${state.museMemory.map(m => `
+                  <div class="pb-3 border-b hr-line space-y-1">
+                    <div class="flex justify-between gap-2">
+                      <strong class="text-sm">${escapeHtml(m.title)}</strong>
+                      <button onclick="deleteMemory('${m.id}')" class="text-xs" style="color:var(--urgent);">Oublier</button>
+                    </div>
+                    <p class="text-xs" style="color:var(--muted);">${escapeHtml(m.text)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : state.museTab === 'exports' ? `
+          <div class="panel p-6 mt-6 space-y-5 max-w-2xl">
+            <h2 class="font-serif text-xl font-medium">Choisir les données à partager avec Muse</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+              ${['Biens & baux','Loyers & quittances','Charges & régularisation','Calendrier & J-X','Comptabilité','Fiscalité','Veille & mémoire','Documents déposés'].map(lbl =>
+                `<label class="flex items-center gap-2"><input type="checkbox" checked class="accent-[#1D4D3E] w-4 h-4" /> ${lbl}</label>`
+              ).join('')}
+            </div>
+            <div class="flex flex-wrap gap-2.5 pt-2">
+              <button onclick="exportMuseJSON()" class="btn-primary">Exporter Pack JSON (locus_muse_bundle.json)</button>
+              <button onclick="exportMuseMD()" class="btn-secondary">Synthèse Markdown (.md)</button>
+              <button onclick="printFullReport()" class="btn-secondary">Rapport complet PDF (A4)</button>
+            </div>
+          </div>
+        ` : `
+          <div class="mt-6 space-y-6">
+            <div class="panel p-5 flex flex-wrap items-center justify-between gap-4">
+              <div class="space-y-1 text-sm">
+                <div class="font-medium" style="color: var(--muse);">Fréquence automatique : 2 fois par jour (08:00 et 18:00)</div>
+                <div class="text-xs" style="color: var(--muted);">Dernière vérif. : ${escapeHtml(state.watchConfig.lastCheck)} · Prochaine : ${escapeHtml(state.watchConfig.nextCheck)}</div>
+              </div>
+              <button onclick="runWatchNow()" class="btn-primary">Vérifier maintenant</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="space-y-3">
+                <h3 class="font-serif text-xl font-medium">Alertes &amp; résumés</h3>
+                ${state.watchAlerts.map(a => `
+                  <div class="pb-3 border-b hr-line space-y-1">
+                    <div class="flex justify-between gap-2 text-xs">
+                      <span class="badge ${a.read?'b-neutral':'b-muse'}">${escapeHtml(a.source)}</span>
+                      <span class="num" style="color:var(--muted);">${a.date}</span>
+                    </div>
+                    <div class="font-medium text-sm">${escapeHtml(a.title)}</div>
+                    <p class="text-xs" style="color:var(--muted);">${escapeHtml(a.summary)}</p>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="space-y-3">
+                <h3 class="font-serif text-xl font-medium">Sources officielles surveillées</h3>
+                <ul class="divide-y hr-line border-t hr-line text-sm">
+                  ${WATCH_SOURCES.map(s => `<li class="py-2 flex justify-between"><span>${s.name}</span><span class="text-xs" style="color:var(--muted);">${s.topic}</span></li>`).join('')}
+                </ul>
+              </div>
+            </div>
+
+            ${!state.simpleMode ? `
+              <div class="panel p-5 space-y-3">
+                <h3 class="text-sm font-semibold" style="color:var(--muse);">Paramètres pont Meta Muse (MCP / Connecteur personnalisé)</h3>
+                <p class="text-xs" style="color:var(--muted);">Meta Muse fonctionne dans le cloud : utilisez un tunnel HTTPS public (Cloudflare Tunnel ou Tailscale Funnel) plutôt que <code>localhost</code>.</p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input value="${escapeHtml(state.mcpConfig.url)}" onchange="state.mcpConfig.url=this.value; saveState();" class="field flex-1 num text-xs" />
+                  <button onclick="toast('Test simulé : pont MCP prêt (HTTP 200).', 'muse')" class="btn-secondary text-xs">Tester la connexion</button>
+                </div>
+              </div>
+            ` : `<p class="text-xs" style="color:var(--tertiary);">Activez le mode <strong>Complet</strong> en bas à gauche pour afficher les paramètres techniques MCP.</p>`}
+          </div>
+        `}
+      `;
+    }
+
+    function handleDropPDF(e, jumpToMuse) {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file) ingestDocument(file, jumpToMuse);
+    }
+    function handleFileInput(e, jumpToMuse) {
+      const file = e.target?.files?.[0];
+      if (file) ingestDocument(file, jumpToMuse);
+    }
+    function ingestDocument(file, jumpToMuse) {
+      const docId = 'doc-' + Date.now();
+      state.museDocs.unshift({
+        id: docId, name: file.name, size: Math.round(file.size / 1024) + ' Ko',
+        date: TODAY_ISO, status: 'En attente de consigne', snippet: 'Fichier déposé localement.', actionTaken: ''
+      });
+      state.museChat.push({
+        id: 'mc-' + Date.now(), role: 'muse', time: 'À l\'instant', docId,
+        text: `J'ai bien reçu ${file.name}. Que souhaitez-vous que j'en fasse ? Je peux l'enregistrer dans ma mémoire.`
+      });
+      saveState();
+      if (jumpToMuse) { state.view = 'muse'; state.museTab = 'boite'; }
+      render();
+      toast(`Fichier ${file.name} reçu par Muse.`, 'muse');
+    }
+    function replyMuse(text, docId = null) {
+      state.museChat.push({ id: 'mc-' + Date.now(), role: 'user', time: 'À l\'instant', text });
+      state.museMemory.unshift({ id: 'mem-' + Date.now(), title: 'Consigne enregistrée', text, date: TODAY_ISO });
+      if (docId) {
+        const d = state.museDocs.find(x => x.id === docId);
+        if (d) { d.status = 'Classé & mémorisé'; d.actionTaken = text; }
+      }
+      state.museChat.push({ id: 'mc-' + (Date.now()+1), role: 'muse', time: 'À l\'instant', text: `C'est noté et enregistré dans ma mémoire : « ${text} ».` });
+      saveState(); render(); toast('Réponse enregistrée en mémoire Muse.', 'muse');
+    }
+    function submitMuseReply(e) {
+      e.preventDefault(); const msg = new FormData(e.target).get('msg');
+      replyMuse(msg); e.target.reset();
+    }
+    function openAddMemoryModal() {
+      openModal('Ajouter une consigne à la mémoire de Muse', `
+        <form onsubmit="saveMemory(event)" class="space-y-3 text-sm">
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Titre *</label><input name="title" required class="field" /></div>
+          <div><label class="block text-xs mb-1" style="color:var(--muted);">Consigne / Fait à retenir *</label><textarea name="text" required rows="3" class="field"></textarea></div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="btn-secondary">Annuler</button><button type="submit" class="btn-primary">Mémoriser</button></div>
+        </form>
+      `);
+    }
+    function saveMemory(e) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      state.museMemory.unshift({ id: 'mem-' + Date.now(), title: fd.get('title'), text: fd.get('text'), date: TODAY_ISO });
+      saveState(); closeModal(); render(); toast('Consigne ajoutée à la mémoire de Muse.', 'muse');
+    }
+    function deleteMemory(id) { state.museMemory = state.museMemory.filter(x => x.id !== id); saveState(); render(); }
+    function exportMuseJSON() {
+      downloadBlob('locus_muse_bundle.json', JSON.stringify(state, null, 2), 'application/json');
+      toast('Pack JSON exporté pour Muse.');
+    }
+    function exportMuseMD() {
+      const md = `# Synthèse Locus — ${TODAY_ISO}\n\n## Biens\n${state.properties.map(p=>`- **${p.name}** (${p.tenantName}) — ${fmtEUR(p.rentHC+p.chargesProv)}/mois`).join('\n')}\n\n## Mémoire de Muse\n${state.museMemory.map(m=>`- **${m.title}** : ${m.text}`).join('\n')}\n`;
+      downloadBlob('locus_synthese_muse.md', md, 'text/markdown;charset=utf-8');
+      toast('Synthèse Markdown exportée.');
+    }
+    function printFullReport() {
+      openPrint('Rapport complet Locus (A4)', `
+        <h1 style="font-family:Newsreader,Georgia,serif; font-size:26px;">Rapport de gestion locative — Locus</h1>
+        <p style="color:#666158;">Généré le ${fmtDateFR(TODAY_ISO)}</p>
+        <h2 style="font-family:Newsreader,Georgia,serif; font-size:18px; margin-top:20px;">Biens suivis (${state.properties.length})</h2>
+        <ul>${state.properties.map(p=>`<li>${escapeHtml(p.name)} — ${escapeHtml(p.tenantName)} — ${fmtEUR(p.rentHC+p.chargesProv)}/mois (DPE ${p.dpe})</li>`).join('')}</ul>
+      `);
+    }
+    function runWatchNow() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+      state.watchConfig.lastCheck = `Aujourd'hui à ${hh}`;
+      state.watchLogs.unshift({ ts: `${fmtDateFR(TODAY_ISO)} ${hh}`, note: 'Vérification manuelle lancée — 7 sources officielles consultées.' });
+      saveState(); render(); toast('Veille législative exécutée.', 'muse');
+    }
+
+    /* =====================================================================
+       BOOT
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      populateSidebarProps();
+      render();
+    });
+  </script>
+  <script src="api.js"></script>
+</body>
+</html>
