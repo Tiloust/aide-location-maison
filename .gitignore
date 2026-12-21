@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+*.db
+*.sqlite3
+uploads/
+backups/
+*.eml
+*.log
+logs/
+*.zip
+*.enc
+.DS_Store
