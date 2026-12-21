@@ -22,6 +22,20 @@ Application locale (Windows) pour gérer plusieurs logements : loyers, quittance
 
 > Les calculs fiscaux sont une aide préparatoire : ils ne remplacent pas un conseil fiscal ni la télédéclaration sur impots.gouv.fr.
 
+## Connecter Muse (chacun avec son propre jeton et sa propre adresse)
+
+Aucun jeton ni adresse n'est fourni dans ce dépôt : chaque utilisateur crée les siens sur son PC. Suivez le guide pas à pas : [docs/CONNECTER_MUSE.md](docs/CONNECTER_MUSE.md).
+
+En résumé :
+1. `LOCUS_API_TOKEN` dans `.env` = votre jeton personnel (généré par `setup_windows.ps1`, ou `python -c "import secrets;print(secrets.token_urlsafe(48))"`). Ne le partagez jamais.
+2. Obtenez une adresse HTTPS publique (Tailscale Funnel via `scripts\ACTIVER_MUSE.bat`, ou `scripts\tunnel_cloudflare.bat`) et mettez son nom dans `LOCUS_PUBLIC_HOST` (sans `https://`).
+3. Redémarrez Locus, puis demandez à Muse de créer un connecteur personnalisé vers `https://VOTRE-ADRESSE/mcp/` avec un jeton Bearer saisi dans son coffre sécurisé.
+
+Outils en lecture seule : `list_properties`, `get_calendar_countdown`, `list_rent_status`, `calculate_irl_revision`, `simulate_charge_regularization`, `get_tax_summary`, `search_documents`, `read_muse_memory`, `get_legal_watch_updates`, `export_context_bundle`.
+Outils en écriture (file `pending_approval`, validation dans *Documents & Muse*) : `draft_receipt_email`, `prepare_unpaid_reminder`, `save_muse_memory`, `classify_document`, `create_reminder`, `propose_charge_entry`.
+
+Mode local : `python -m app.mcp_server` (stdio), sans exposition Internet.
+
 ## Pour le développeur
 
 ```
@@ -29,7 +43,7 @@ app/            API FastAPI, modèles SQLAlchemy, planificateur, MCP
 app/rules/      règles métier pures (testées) : quittances, charges 87-713, IRL/DPE, zonage, impôts, impayés, calendrier
 app/services/   PDF (ReportLab), .eml, documents, veille, sauvegarde, pont locus.html <-> SQLite
 frontend/       locus.html + api.js (couche API, fallback hors-ligne)
-scripts/        lancer_locus.bat/.ps1, setup_windows.ps1, tunnel_cloudflare.bat
+scripts/        lancer_locus.bat/.ps1, setup_windows.ps1, ACTIVER_MUSE.bat, tunnel_cloudflare.bat
 tests/          pytest
 ```
 
@@ -44,19 +58,5 @@ python -m app.cli import-zones zones.csv   # annexe officielle décret 2013-392 
 
 Le zonage n'est jamais codé en dur par commune : seule la table `zone_reference` fait foi, une commune absente est affichée « à vérifier ».
 
-### Brancher Muse (Custom Connector)
-
-1. Dans `.env`, `LOCUS_API_TOKEN` doit contenir un jeton long (généré par `setup_windows.ps1`).
-2. Lancez Locus puis `scripts\tunnel_cloudflare.bat` : notez l'URL `https://xxxx.trycloudflare.com`.
-3. URL du connecteur MCP (Streamable HTTP) : `https://xxxx.trycloudflare.com/mcp/` — authentification Bearer ; collez le jeton uniquement dans le coffre sécurisé de Muse, jamais dans le chat.
-4. Texte à coller dans un nouveau chat muse.ai :
-
-> Crée un Custom Connector MCP nommé « Locus » avec l'URL `https://xxxx.trycloudflare.com/mcp/` et une authentification par jeton Bearer (je saisis le jeton dans ton coffre sécurisé). Puis liste les outils disponibles et appelle `list_properties` et `get_calendar_countdown` pour tester.
-
-Outils en lecture seule : `list_properties`, `get_calendar_countdown`, `list_rent_status`, `calculate_irl_revision`, `simulate_charge_regularization`, `get_tax_summary`, `search_documents`, `read_muse_memory`, `get_legal_watch_updates`, `export_context_bundle`.
-Outils en écriture (file `pending_approval`, validation dans *Documents & Muse*) : `draft_receipt_email`, `prepare_unpaid_reminder`, `save_muse_memory`, `classify_document`, `create_reminder`, `propose_charge_entry`.
-
-Mode local : `python -m app.mcp_server` (stdio), sans exposition Internet.
-
 ### Sécurité
-Écoute sur 127.0.0.1 ; toute requête passant par un tunnel exige le jeton Bearer et est limitée en débit ; CORS restreint ; noms de fichiers nettoyés et chemins contrôlés ; logs sans IBAN ni jeton ; `.gitignore` exclut `.env`, `data/`, bases, uploads, sauvegardes et `.eml`.
+Écoute sur 127.0.0.1 ; toute requête passant par un tunnel exige le jeton Bearer et est limitée en débit ; CORS restreint ; noms de fichiers nettoyés et chemins contrôlés ; logs sans IBAN ni jeton ; `.gitignore` exclut `.env`, `data/`, bases, uploads, sauvegardes et `.eml`. Les données de démonstration sont fictives.
