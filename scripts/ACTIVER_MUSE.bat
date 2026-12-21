@@ -1,14 +1,4 @@
 @echo off
-if /i not "%~1"=="run" (
-  net session >nul 2>&1
-  if errorlevel 1 (
-    echo Autorisation administrateur requise : cliquez sur Oui dans la fenetre Windows qui va s'ouvrir.
-    powershell -NoProfile -Command "Start-Process -FilePath 'cmd.exe' -ArgumentList '/k','call ""%~f0"" run' -Verb RunAs"
-    exit /b
-  )
-  start "Activer Muse" cmd /k call "%~f0" run
-  exit /b
-)
 chcp 65001 >nul
 title Activer la connexion Muse
 cd /d "%~dp0\.."
@@ -17,6 +7,8 @@ echo   Activation de la connexion Muse
 echo ============================================
 echo Dossier : %CD%
 echo.
+net session >nul 2>&1
+if errorlevel 1 goto noadmin
 
 set "TS=%ProgramFiles%\Tailscale\tailscale.exe"
 if exist "%TS%" goto havets
@@ -57,7 +49,14 @@ type data\muse_infos.txt
 echo ------------------------------------------------------------
 echo Adresse a donner a Muse = l'adresse https://....ts.net ci-dessus, suivie de /mcp/
 echo Elle ne change plus. Elle repond seulement quand Locus est ouvert sur ce PC.
+goto fin
+
+:noadmin
+echo CE FICHIER DOIT ETRE LANCE EN ADMINISTRATEUR.
+echo.
+echo Fermez cette fenetre, puis faites un CLIC DROIT sur ACTIVER_MUSE.bat
+echo et choisissez "Executer en tant qu'administrateur" (cliquez Oui ensuite).
 
 :fin
 echo.
-echo (Cette fenetre reste ouverte : faites une capture d'ecran si besoin.)
+pause
