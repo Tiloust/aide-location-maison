@@ -3,11 +3,31 @@ Lecture seule = auto-autorisée. Écritures = file `pending_approval` (jamais d'
 from __future__ import annotations
 from datetime import date
 from mcp.server.fastmcp import FastMCP
+from .config import get_settings
 from .db import session_scope, init_db
 from .services import audit, domain, mcp_actions, state_sync  # noqa: F401
 
 mcp = FastMCP("Locus", stateless_http=True, json_response=True)
 mcp.settings.streamable_http_path = "/"
+
+
+def _configure_security() -> None:
+    """Autorise le nom public (ex. Tailscale Funnel) défini par LOCUS_PUBLIC_HOST dans .env."""
+    host = get_settings().public_host.strip().replace("https://", "").strip("/")
+    if not host:
+        return
+    try:
+        from mcp.server.transport_security import TransportSecuritySettings
+    except ImportError:
+        return
+    mcp.settings.transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[host, f"{host}:*", "localhost:*", "127.0.0.1:*"],
+        allowed_origins=[f"https://{host}", "http://localhost:*", "http://127.0.0.1:*"],
+    )
+
+
+_configure_security()
 
 
 def _ro(name, fn):

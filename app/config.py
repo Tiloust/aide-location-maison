@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     timezone: str = "Europe/Paris"
     cors_origins: str = "http://127.0.0.1:8765,http://localhost:8765"
     api_token: str = ""
+    public_host: str = ""
     watch_times: str = "08:30,18:30"
     search_api_url: str = ""
     search_api_key: str = ""
