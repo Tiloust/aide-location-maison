@@ -2,6 +2,14 @@
 
 Application locale (Windows) pour gérer plusieurs logements : loyers, quittances, charges, révision IRL, impôts, documents PDF, veille légale et assistant Meta Muse. Vos données restent **sur votre PC** (`data/locus.db`).
 
+## Ce que fait Locus
+
+- Suit plusieurs logements, locataires, baux et loyers dans une application qui tourne sur votre PC, sans cloud.
+- Génère des avis d'échéance, des reçus et des quittances en PDF, et des brouillons d'e-mail (jamais envoyés automatiquement).
+- Calcule la révision de loyer (IRL), la régularisation des charges (décret 87-713) et un comparatif fiscal (micro-foncier ou réel, LMNP).
+- Affiche un compte à rebours des échéances et alerte sur les règles clés, par exemple le gel du loyer pour les DPE F et G.
+- Se connecte à l'assistant Meta Muse, qui peut lire vos données et proposer des actions. Chaque écriture reste une proposition en attente : vous validez avant qu'elle soit enregistrée.
+
 ## Pour l'utilisateur (1 clic)
 
 1. Installez Python 3.12 ou plus récent depuis python.org (cochez « Add to PATH »).
