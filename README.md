@@ -1,6 +1,6 @@
 # Locus — gestion locative locale
 
-Application locale (Windows) pour gérer plusieurs logements : loyers, quittances, charges, révision IRL, impôts, documents PDF, veille légale et assistant Meta Muse. Vos données restent **sur votre PC** (`data/locus.db`).
+Application locale (Windows) pour gérer plusieurs logements : loyers, quittances, charges, révision IRL, impôts, documents PDF, veille légale et assistant Meta Muse. Vos données sont **stockées sur votre PC** (`data/locus.db`) et ne quittent votre ordinateur que si vous connectez Muse (voir ci-dessous).
 
 ## Ce que fait Locus
 
@@ -9,6 +9,16 @@ Application locale (Windows) pour gérer plusieurs logements : loyers, quittance
 - Calcule la révision de loyer (IRL), la régularisation des charges (décret 87-713) et un comparatif fiscal (micro-foncier ou réel, LMNP).
 - Affiche un compte à rebours des échéances et alerte sur les règles clés, par exemple le gel du loyer pour les DPE F et G.
 - Se connecte à l'assistant Meta Muse, qui peut lire vos données et proposer des actions. Chaque écriture reste une proposition en attente : vous validez avant qu'elle soit enregistrée.
+
+## Confidentialité : ce qui reste local, ce que Muse peut lire
+
+- **Sans Muse** : tout reste sur votre PC. Rien n'est envoyé sur Internet.
+- **Avec Muse connecté** : Muse interroge votre Locus à travers une adresse HTTPS protégée par votre jeton. Les informations qu'il demande (biens, loyers, échéances, locataires, documents, selon les outils) sont alors transmises à Muse (Meta) et soumises à ses conditions d'utilisation. Ne connectez Muse que si vous êtes à l'aise avec cela.
+- **Contrôle** : Muse n'a accès qu'aux outils listés plus bas. Il fonctionne seulement quand Locus est ouvert sur votre PC ; fermez Locus ou désactivez le tunnel pour couper l'accès. Pour révoquer définitivement, changez `LOCUS_API_TOKEN` dans `.env`.
+
+## Besoin d'aide ? Demandez à une IA
+
+Vous pouvez coller le contenu de ce README (ou l'adresse de ce dépôt) dans l'assistant IA de votre choix et lui demander de vous guider pas à pas : installation, `.env`, connexion à Muse, dépannage. Ne lui donnez jamais votre jeton ni le contenu de votre `.env`.
 
 ## Pour l'utilisateur (1 clic)
 
