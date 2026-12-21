@@ -1,7 +1,7 @@
 from __future__ import annotations
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -46,6 +46,10 @@ if _mcp is not None:
     app.mount("/mcp", _mcp.streamable_http_app())
 if FRONT.exists():
     app.mount("/static", StaticFiles(directory=FRONT), name="static")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return Response(status_code=204)
 
     @app.get("/api.js", include_in_schema=False)
     def apijs():
