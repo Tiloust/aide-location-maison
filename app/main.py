@@ -14,7 +14,8 @@ from .services import scheduler
 
 try:
     from .mcp_server import mcp as _mcp
-except Exception:  # SDK mcp absent : l'API REST reste utilisable
+except Exception as _e:  # SDK mcp absent ou incompatible : l'API REST reste utilisable
+    print(f"[Locus] Serveur MCP désactivé : {_e}")
     _mcp = None
 
 FRONT = ROOT / "frontend"
@@ -36,8 +37,7 @@ async def lifespan(app: FastAPI):
     scheduler.stop()
 
 
-app = FastAPI(title="Locus API", version="1.0.0", description="API locale de gestion locative (OpenAPI 3.1).", lifespan=lifespan,
-              openapi_version="3.1.0")
+app = FastAPI(title="Locus API", version="1.0.0", description="API locale de gestion locative.", lifespan=lifespan)
 app.add_middleware(GuardMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"], allow_credentials=False)
